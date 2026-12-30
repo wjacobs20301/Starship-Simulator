@@ -11,15 +11,16 @@
 //   npx tsx scripts/terrain/build-tiles.ts [--skip-imagery]
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fromFile } from 'geotiff';
 import sharp from 'sharp';
 import {
-  BOUNDS, CENTER, CORE, MAX_ZOOM, MIN_ZOOM, OUT as LIVE, S2_ZOOM, SRC, tileRange, tileXToLon, tileYToLat,
+  BOUNDS, type Bounds, CENTER, CORE, MAX_ZOOM, MIN_ZOOM, OUT as LIVE, S2_ZOOM, SRC, tileRange, tileXToLon, tileYToLat,
 } from './config';
 
 /** Built into a staging folder and swapped in at the end, so the running game never sees a
  *  half-built tile set. */
-const OUT = `${LIVE}.building`;
+export const OUT = `${LIVE}.building`;
 const ROOT_DIR = resolve(LIVE, '../..');
 
 /** Height tiles: z8..z13 across the region (Copernicus 30 m); z14..z16 only in the lidar core. */
@@ -174,24 +175,25 @@ function concreteWeight(e: number, n: number): number {
 
 // --- Tiles -----------------------------------------------------------------------
 
-type Bitset = Uint8Array;
-const newBits = (z: number) => {
+export type Bitset = Uint8Array;
+export const newBits = (z: number) => {
   const r = tileRange(z);
   return new Uint8Array(Math.ceil(((r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1)) / 8));
 };
-const bitIndex = (z: number, x: number, y: number) => {
+export const bitIndex = (z: number, x: number, y: number) => {
   const r = tileRange(z);
   return (y - r.y0) * (r.x1 - r.x0 + 1) + (x - r.x0);
 };
-const setBit = (b: Bitset, i: number) => (b[i >> 3] |= 1 << (i & 7));
+export const setBit = (b: Bitset, i: number) => (b[i >> 3] |= 1 << (i & 7));
 const getBit = (b: Bitset, i: number) => (b[i >> 3] >> (i & 7)) & 1;
 
-function write(file: string, data: Buffer | Uint8Array) {
+export function write(file: string, data: Buffer | Uint8Array) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, data);
 }
 
-async function buildDem(sample: (lat: number, lon: number) => number, siteHeight: number) {
+/** within: only the height tiles touching this at each zoom (starter.ts); by default all of them, the finest only in the core. */
+export async function buildDem(sample: (lat: number, lon: number) => number, siteHeight: number, within = (z: number): Bounds => (z > DEM_REGION_MAX_ZOOM ? CORE : BOUNDS)) {
   const bits: Record<number, Bitset> = {};
   const height = (lat: number, lon: number) => {
     const h = sample(lat, lon);
@@ -202,11 +204,11 @@ async function buildDem(sample: (lat: number, lon: number) => number, siteHeight
   for (let z = MIN_ZOOM; z <= DEM_TILE_MAX_ZOOM; z++) {
     bits[z] = newBits(z);
     const r = tileRange(z);
-    const rc = tileRange(z, CORE);
+    const rc = tileRange(z, within(z));
     let written = 0;
     for (let x = r.x0; x <= r.x1; x++) {
       for (let y = r.y0; y <= r.y1; y++) {
-        if (z > DEM_REGION_MAX_ZOOM && (x < rc.x0 || x > rc.x1 || y < rc.y0 || y > rc.y1)) continue;
+        if ((x < rc.x0 || x > rc.x1 || y < rc.y0 || y > rc.y1)) continue;
         const out = new Int16Array(DEM_GRID * DEM_GRID);
         let land = false;
         for (let j = 0; j < DEM_GRID; j++) {
@@ -381,7 +383,7 @@ async function buildImagery() {
  * teal tint). At those zooms the mesh is too coarse to find the shoreline at runtime, and raw
  * aerial photos of water are full of sun glint.
  */
-async function bakeWater(bits: Record<number, Bitset>, sample: (lat: number, lon: number) => number, dir = OUT, strength = 0.98) {
+export async function bakeWater(bits: Record<number, Bitset>, sample: (lat: number, lon: number) => number, dir = OUT, strength = 0.98) {
   const globeFile = resolve(ROOT_DIR, 'public/globe/earth.jpg');
   const { data: gData, info: gInfo } = await sharp(globeFile).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const globeAt = (lat: number, lon: number, out: number[]) => {
@@ -438,7 +440,7 @@ async function bakeWater(bits: Record<number, Bitset>, sample: (lat: number, lon
 
 // --- Facilities (OpenStreetMap) --------------------------------------------------
 
-interface Facility {
+export interface Facility {
   kind: 'building' | 'vtank' | 'htank';
   name?: string;
   /** Footprint ring, local east/north metres (buildings). */
@@ -461,7 +463,7 @@ function parseHeight(t: Record<string, string>): number | null {
   return null;
 }
 
-function buildFacilities(sample: (lat: number, lon: number) => number, siteHeight: number): Facility[] {
+export function buildFacilities(sample: (lat: number, lon: number) => number, siteHeight: number): Facility[] {
   const osm = JSON.parse(readFileSync(resolve(SRC, 'osm.json'), 'utf8')) as {
     elements: { type: string; id: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[]; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }[];
   };
@@ -527,7 +529,7 @@ function buildFacilities(sample: (lat: number, lon: number) => number, siteHeigh
 
 // --- Main ------------------------------------------------------------------------
 
-function siteHeightFrom(sample: (lat: number, lon: number) => number): number {
+export function siteHeightFrom(sample: (lat: number, lon: number) => number): number {
   const hs: number[] = [];
   for (let e = SITE.e0; e <= SITE.e1; e += 10) {
     for (let n = SITE.n0; n <= SITE.n1; n += 10) {
@@ -567,6 +569,17 @@ async function main() {
     for (const [z, b] of Object.entries(prev.img as Record<string, string>)) imgBits[Number(z)] = Buffer.from(b, 'base64');
     if (existsSync(resolve(LIVE, 'img'))) renameSync(resolve(LIVE, 'img'), resolve(OUT, 'img'));
   }
+  writeIndex(siteHeight, imgBits, demBits, {
+    imagery: 'USDA NAIP 2022 (public domain), via Microsoft Planetary Computer',
+    elevation: 'USGS 3DEP (public domain); Copernicus GLO-30 DEM (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA)',
+    s2: 'Contains modified Copernicus Sentinel data 2025-2026',
+    facilities: '© OpenStreetMap contributors (ODbL)',
+  });
+  swapIn();
+}
+
+/** The index of what was built. more: anything else to say in it. */
+export function writeIndex(siteHeight: number, imgBits: Record<number, Bitset>, demBits: Record<number, Bitset>, sources: Record<string, string>, more: Record<string, unknown> = {}) {
   const b64 = (bits: Record<number, Bitset>) => Object.fromEntries(Object.entries(bits).map(([z, b]) => [z, Buffer.from(b).toString('base64')]));
   const ranges = Object.fromEntries(Array.from({ length: MAX_ZOOM - MIN_ZOOM + 1 }, (_, i) => [MIN_ZOOM + i, tileRange(MIN_ZOOM + i)]));
   write(
@@ -582,15 +595,14 @@ async function main() {
       ranges,
       img: b64(imgBits),
       dem: b64(demBits),
-      sources: {
-        imagery: 'USDA NAIP 2022 (public domain), via Microsoft Planetary Computer',
-        elevation: 'USGS 3DEP (public domain); Copernicus GLO-30 DEM (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA)',
-        s2: 'Contains modified Copernicus Sentinel data 2025-2026',
-        facilities: '© OpenStreetMap contributors (ODbL)',
-      },
+      sources,
+      ...more,
     })),
   );
-  // Swap the finished build in.
+}
+
+/** Swap the finished build in. */
+export function swapIn() {
   const old = `${LIVE}.old`;
   rmSync(old, { recursive: true, force: true });
   if (existsSync(LIVE)) renameSync(LIVE, old);
@@ -599,4 +611,4 @@ async function main() {
   console.log('wrote index.json; terrain swapped in');
 }
 
-main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

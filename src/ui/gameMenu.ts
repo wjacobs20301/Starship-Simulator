@@ -376,7 +376,7 @@ export class GameMenu {
 
   /** Main menu: the guided flight, for a player who hasn't flown it (it stays on the Hand-Flown Ascent's page). */
   private guidedHtml(): string {
-    return settings.guided ? '' : '<button data-guided class="mn-continue">First Flight<small>Fly it yourself, step by step</small></button>';
+    return settings.guided ? '' : '<button data-guided class="mn-continue">First Flight<small>Step by step to space</small></button>';
   }
 
   /** Controls: the next key pressed is this action's (Esc: leave it as it was). */

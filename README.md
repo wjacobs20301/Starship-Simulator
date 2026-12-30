@@ -22,7 +22,8 @@ Everything runs in the browser: a 6-degree-of-freedom flight simulator in a Web 
   - *Flight 14 (replay)*: the first orbital flight as it happened. The booster comes down on the Gulf, one of the ship's sea-level Raptors shuts down early, 26 Starlinks go out, and the flight is cut short to a splashdown north of Hawaii.
   - *Flight Test*: the full profile. Launch, hot staging, the booster back to the tower, and the ship through space and down in the Indian Ocean.
   - *Booster Return to the Tower*, *Booster Splashdown* (like the early flights) and *Ship Catch*.
-- **Missions:** hand-flown challenges, each scored out of 1000:
+- **First Flight:** the Hand-Flown Ascent with a prompt for each step, from the countdown to engine cutoff in space, naming your own keys. The place to start.
+- **Missions:** hand-flown challenges, each scored out of 1000 (after a landing, the results draw your way down against the autopilot's from the same start, and where the points went):
   - *Hand-Flown Ascent*: fly through max-Q without breaking the stack up, stage, and cut the engines at the target apoapsis.
   - *Reach Orbit*: plan your own circularisation burn with a maneuver node.
   - *Booster Ocean Splashdown* and *Catch the Booster*: flip, boostback, fall engines-first, light the landing burn at the right moment and hover into the arms.
@@ -97,10 +98,20 @@ Open the URL it prints. The other commands:
 npm test        # physics and mission tests (full flights, landings, catches, orbits...)
 npm run fly     # a headless flight that prints a telemetry table and the event log
 npm run build   # production build into dist/
+npm run smoke   # plays that build in Chrome: does it load, draw and launch?
+npm run mission-starts   # after a change to the simulation: the part-way missions' starts, and the debrief's autopilot landings
 ```
 
 ### Map data
-The terrain and globe tiles (~10 GB, ~750k files) aren't in the repo. Without them the game still runs, but over a plain globe. To download and build all of it in one go:
+The terrain and globe tiles (~10 GB, ~750k files) aren't in the repo. Without them the game still runs, but over a plain globe.
+
+**To work on the game**, the starter terrain is enough: the 40 km round the pads, with the launch site and Starfactory at 0.5 m a pixel. It's about 40 MB and takes a couple of minutes, with nothing to sign up for. Restart `npm run dev` afterwards.
+
+```bash
+npm run terrain:starter
+```
+
+**For all of it**, download and build in one go (this replaces the starter):
 
 ```bash
 pip3 install numpy scipy pillow   # needed by the build
@@ -139,6 +150,8 @@ npm run models
 | `Esc` | Pause menu |
 
 Drag to orbit the camera and scroll to zoom.
+
+*Settings → Motion* turns down the movement on screen (camera shake, sliding menus, lightning flashes); by default it follows your system's setting. The menus are labelled for screen readers, and what happens in the flight is announced.
 
 ## Project layout
 
