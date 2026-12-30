@@ -65,7 +65,8 @@ export function createPreparing(deps: PreparingDeps): Preparing {
       if (run !== preparingRun) return;
       const waited = performance.now() - started;
       if (readyAt === null && workerCaughtUp(flight)) readyAt = framesDrawn;
-      const ground = terrain.ready ? terrain.pendingInView : Infinity;
+      // (Ground that couldn't be loaded isn't waited for: ui/sceneryNotice.ts says so.)
+      const ground = terrain.ready ? terrain.pendingInView : terrain.failed ? 0 : Infinity;
       const ready = readyAt !== null && framesDrawn >= readyAt + 5 && deps.models() !== null && ground === 0;
       // (Ready at once, as when the ground is already loaded: no screen at all.)
       settled = ready ? settled + 1 : 0;

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAD } from '../sim/constants';
 import { STYLE, buildingMaterial, hash, tag } from './facilities';
+import { loadJson } from '../loadJson';
 
 interface SpiData {
   /** Per building: height (m), style (0 house, 1 tower, 2 commercial), then the ring's east/north pairs. */
@@ -30,8 +31,7 @@ const COMMERCIAL_COLORS = [0xe4e0d8, 0xd6d0c4, 0xcdd2d6];
 const groundY = (e: number, n: number) => GROUND - PAD.groundAlt - (e * e + n * n) / (2 * R_EARTH);
 
 export async function loadSouthPadre(): Promise<THREE.Group> {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/spi.json`);
-  const data = (await res.json()) as SpiData;
+  const data = await loadJson<SpiData>(`${import.meta.env.BASE_URL}data/spi.json`);
   const parts: THREE.BufferGeometry[] = [];
   const color = new THREE.Color();
 

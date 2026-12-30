@@ -21,6 +21,7 @@ import { TileArray } from './tileArray';
 import { M_PER_DEG_LAT, M_PER_DEG_LON, horizonDistance, tileXToLon, tileYToLat, toWorld } from './geo';
 import { TERRAIN_GRID, type TileId } from './tileGeometry';
 import { buildTerrainTile } from './tileWorker';
+import { loadJson } from '../loadJson';
 
 interface Range { x0: number; x1: number; y0: number; y1: number }
 interface TerrainIndex {
@@ -358,6 +359,8 @@ export class Terrain {
   private frustum = new THREE.Frustum();
   private projView = new THREE.Matrix4();
   ready = false;
+  /** Its index couldn't be loaded (not for now, at least: main.ts tries again): nothing to wait for. */
+  failed = false;
 
   constructor(
     private renderer: THREE.WebGLRenderer,
@@ -366,18 +369,17 @@ export class Terrain {
     this.group.name = 'Terrain';
   }
 
+  /** Loads the index; if that fails it can be called again. */
   async load(): Promise<void> {
-    new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}globe/earth.jpg`).then((tex) => {
+    if (uniforms.uGlobe.value === placeholder) new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}globe/earth.jpg`).then((tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       uniforms.uGlobe.value = tex;
-    });
+    }).catch((err) => console.error('globe image failed to load', err));
     // (The overlay's index asked for afresh each time: the server lets a browser keep what's
     // under terrain/ for a month, a "not there" included.)
     const [index, over] = await Promise.all([
-      fetch(`${BASE}index.json`).then((r) => r.json() as Promise<TerrainIndex>),
-      fetch(`${BASE}${OVERLAY}/index.json`, { cache: 'no-cache' })
-        .then((r) => (r.ok ? (r.json() as Promise<OverlayIndex>) : null))
-        .catch(() => null),
+      loadJson<TerrainIndex>(`${BASE}index.json`),
+      loadJson<OverlayIndex>(`${BASE}${OVERLAY}/index.json`, { cache: 'no-cache' }).catch(() => null),
     ]);
     this.index = index;
     this.maxZoom = index.maxZoom;

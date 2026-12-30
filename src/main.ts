@@ -68,6 +68,7 @@ import { createPilotControls } from './game/pilotControls';
 import { type Received, createViewModes } from './game/viewModes';
 import { createMenuBackdrop } from './game/menuBackdrop';
 import { installWindowChrome } from './ui/windowChrome';
+import { createSceneryLoader, createSceneryNotice } from './ui/sceneryNotice';
 import { createFlightView, workerCaughtUp } from './game/flightView';
 import { EARTH_CENTER_WORLD, createSkyState } from './game/skyState';
 import { createMissionFlow } from './game/missionFlow';
@@ -86,7 +87,9 @@ const globeTiles = new GlobeTiles(world.renderer, origin);
 world.scene.add(globeTiles.group);
 const terrain = new Terrain(world.renderer, origin);
 world.scene.add(terrain.group);
-terrain.load().catch((err) => console.error('terrain failed to load', err));
+// The scenery's files, tried again if they don't come (ui/sceneryNotice.ts).
+const scenery = createSceneryLoader(createSceneryNotice(() => scenery.retry()), import.meta.env.DEV);
+void scenery.load('the terrain', () => terrain.load(), (failed) => (terrain.failed = failed));
 // Scrub and dune grass standing on it, round the camera.
 const scrub = new Scrub(terrain);
 world.scene.add(scrub.mesh);
@@ -152,7 +155,8 @@ world.scene.add(padLights.group);
 world.statics.push(padLights.group);
 origin.place(padLights.group, [0, 0, 0]);
 // South Padre Island and Port Isabel, across the channel (the skyline behind the pad views).
-loadSouthPadre()
+scenery
+  .load('South Padre Island', loadSouthPadre)
   .then((g) => {
     world.scene.add(g);
     world.statics.push(g);
@@ -160,7 +164,7 @@ loadSouthPadre()
     farCull.add(g, origin.camera);
   })
   .catch((err) => console.error('South Padre Island failed to load', err));
-const facilitiesLoaded = loadFacilities();
+const facilitiesLoaded = scenery.load('the buildings', loadFacilities);
 facilitiesLoaded
   .then((g) => {
     lampLightAll(g);

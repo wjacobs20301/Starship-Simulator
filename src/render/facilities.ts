@@ -24,6 +24,7 @@ import { SITE_LIGHT_GLSL, siteLightUniforms } from './siteLight';
 import { setSiteMask } from './terrain';
 import type { YardLamp } from './yardLights';
 import type { GardenVehicle } from './rocketGarden';
+import { loadJson } from '../loadJson';
 
 interface Facility {
   kind: 'building' | 'vtank' | 'htank';
@@ -529,8 +530,7 @@ function bayGirts(ring: number[][], y0: number, height: number, seed: number, ou
 }
 
 export async function loadFacilities(): Promise<THREE.Group> {
-  const res = await fetch(`${import.meta.env.BASE_URL}terrain/facilities.json`);
-  const facilities: Facility[] = [...((await res.json()) as { facilities: Facility[] }).facilities, ...EXTRA_FACILITIES];
+  const facilities: Facility[] = [...(await loadJson<{ facilities: Facility[] }>(`${import.meta.env.BASE_URL}terrain/facilities.json`)).facilities, ...EXTRA_FACILITIES];
   const parts: Record<keyof typeof MATERIALS, THREE.BufferGeometry[]> = { buildings: [], tank: [], steel: [] };
   /** The launch site's big horizontal tanks, for the wall and the pipes round them. */
   const farm: { e: number; n: number; r: number; len: number; angle: number; y0: number }[] = [];
