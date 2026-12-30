@@ -6,12 +6,11 @@
 // The path is returned in Earth-fixed coordinates, so it lies over the right ground (the ground
 // track and impact point); an orbit therefore doesn't close on itself: the Earth turns under it.
 
-import { atmosphere } from './atmosphere';
-import { MU } from './constants';
-import { airRelativeVelocity, ecefToGeodetic, eciToEcef } from './frames';
-import { gravityJ2 } from './gravity';
+import { airDensity } from './atmosphere';
+import { J2, MU, OMEGA_E, RE } from './constants';
+import { airRelativeVelocity, ecefToGeodetic, eciToEcef, heightAt } from './frames';
 import { orbitApsides } from './guidance';
-import { type V3, add, cross, dot, norm, scale, sub } from './math';
+import { type V3, add, cross, dot, norm, scale } from './math';
 
 export interface TrajectoryMark {
   /** Earth-fixed position, m. */
@@ -89,8 +88,6 @@ export function predictTrajectory(
   const stable = period > 0 && aps.perigee > 140e3;
   const tMax = (burn ? Math.max(0, burn.t - t0) : 0) + (stable ? 1.5 * period : Math.min(3 * 3600, period > 0 ? 1.5 * period : 3 * 3600));
 
-  const accel = (r: V3, v: V3, alt: number): V3 => coastAccel(r, v, alt, model, mass);
-
   let r = r0;
   let v = v0;
   let t = t0;
@@ -107,7 +104,7 @@ export function predictTrajectory(
     // Step size: long in vacuum, short in the air and near the ground; ending exactly on a burn.
     let dt = stepSize(alt);
     if (burn && !burned && t + dt >= burn.t) dt = Math.max(1e-3, burn.t - t);
-    let [rNext, vNext] = rk4(r, v, dt, alt, accel);
+    let [rNext, vNext] = rk4(r, v, dt, alt, model, mass);
     if (burn && !burned && t + dt >= burn.t - 1e-6) {
       burned = true;
       vNext = add(vNext, burn.dv);
@@ -115,7 +112,7 @@ export function predictTrajectory(
     }
     const tNext = t + dt;
     const ecef = eciToEcef(rNext, tNext);
-    const altNext = ecefToGeodetic(ecef).h;
+    const altNext = heightAt(rNext[0], rNext[1], rNext[2]);
     if (!entry && alt >= ENTRY_ALT && altNext < ENTRY_ALT) {
       entry = { ecef, alt: ENTRY_ALT, dt: tNext - t0 };
       entryIndex = pts.length;
@@ -165,48 +162,94 @@ export function predictTrajectory(
   return { id, t: t0, points, entryIndex, nodeIndex, apoapsis, periapsis, entry, impact, orbit };
 }
 
-/** Gravity (J2) plus drag and lift for a coasting vehicle, m/s^2 (ECI). */
-function coastAccel(r: V3, v: V3, alt: number, model: EntryModel, mass: number): V3 {
-  const { dragArea, liftToDrag } = model;
-  const g = gravityJ2(r);
-  if (alt > 150e3 || dragArea <= 0) return g;
-  const rho = atmosphere(Math.max(0, alt)).rho;
-  if (rho <= 0) return g;
-  const va = airRelativeVelocity(r, v);
-  const speed = norm(va);
+// The predictor runs its inner loop hundreds of thousands of times a second while the ship steers
+// its reentry (every correction tries several whole descents), so it's written out in plain
+// numbers: with vectors made and dropped at every sum, clearing them away took a sixth of the time.
+
+/** coastAccel's answer, m/s^2 (ECI). */
+let ax = 0, ay = 0, az = 0;
+
+/** Gravity (J2) plus drag and lift for a coasting vehicle, into ax, ay, az. */
+function coastAccel(x: number, y: number, z: number, vx: number, vy: number, vz: number, alt: number, model: EntryModel, mass: number): void {
+  // Gravity (as gravityJ2).
+  const r2 = x * x + y * y + z * z;
+  const rn = Math.sqrt(r2);
+  const kg = -MU / (r2 * rn);
+  const j = (1.5 * J2 * (RE * RE)) / r2;
+  const zz = (5 * z * z) / r2;
+  ax = kg * x * (1 + j * (1 - zz));
+  ay = kg * y * (1 + j * (1 - zz));
+  az = kg * z * (1 + j * (3 - zz));
+  const { dragArea } = model;
+  if (alt > 150e3 || dragArea <= 0) return;
+  const rho = airDensity(Math.max(0, alt));
+  if (rho <= 0) return;
+  // Through the air, which turns with the Earth (as airRelativeVelocity).
+  const wx = vx + OMEGA_E * y;
+  const wy = vy - OMEGA_E * x;
+  const speed = Math.sqrt(wx * wx + wy * wy + vz * vz);
   const k = (-0.5 * rho * speed * dragArea * (model.dragAt ? model.dragAt(speed) : 1)) / mass;
-  const withDrag = add(g, scale(va, k));
-  const ld = liftToDrag?.(speed) ?? 0;
-  if (ld <= 0 || speed < 1) return withDrag;
+  ax += wx * k;
+  ay += wy * k;
+  az += vz * k;
+  const ld = model.liftToDrag ? model.liftToDrag(speed) : 0;
+  if (ld <= 0 || speed < 1) return;
   // Lift: up (square to the airflow), rolled by the bank angle.
-  const up = scale(r, 1 / norm(r));
-  const u = scale(va, 1 / speed);
-  let lift = sub(up, scale(u, dot(up, u)));
-  const ln = norm(lift);
-  if (ln < 1e-6) return withDrag;
-  lift = scale(lift, 1 / ln);
+  const ux = wx / speed, uy = wy / speed, uz = vz / speed;
+  const upx = x / rn, upy = y / rn, upz = z / rn;
+  const along = upx * ux + upy * uy + upz * uz;
+  let lx = upx - ux * along, ly = upy - uy * along, lz = upz - uz * along;
+  const ln = Math.sqrt(lx * lx + ly * ly + lz * lz);
+  if (ln < 1e-6) return;
+  lx /= ln;
+  ly /= ln;
+  lz /= ln;
   const bank = model.bankAt ? model.bankAt(speed) : model.bank;
-  if (bank) lift = add(scale(lift, Math.cos(bank)), scale(cross(lift, u), Math.sin(bank)));
-  return add(withDrag, scale(lift, -k * speed * ld));
+  if (bank) {
+    const c = Math.cos(bank), s = Math.sin(bank);
+    const sx = ly * uz - lz * uy, sy = lz * ux - lx * uz, sz = lx * uy - ly * ux;
+    lx = lx * c + sx * s;
+    ly = ly * c + sy * s;
+    lz = lz * c + sz * s;
+  }
+  const kl = -k * speed * ld;
+  ax += lx * kl;
+  ay += ly * kl;
+  az += lz * kl;
 }
 
 const stepSize = (alt: number) => (alt > 200e3 ? 20 : alt > 100e3 ? 8 : alt > 30e3 ? 2 : alt > 5e3 ? 1 : 0.5);
 
-/** One RK4 step of the translational state. */
-function rk4(r: V3, v: V3, dt: number, alt: number, accel: (r: V3, v: V3, alt: number) => V3): [V3, V3] {
-  const k1v = accel(r, v, alt);
-  const r2 = add(r, scale(v, dt / 2));
-  const v2 = add(v, scale(k1v, dt / 2));
-  const k2v = accel(r2, v2, alt);
-  const r3 = add(r, scale(v2, dt / 2));
-  const v3 = add(v, scale(k2v, dt / 2));
-  const k3v = accel(r3, v3, alt);
-  const r4 = add(r, scale(v3, dt));
-  const v4 = add(v, scale(k3v, dt));
-  const k4v = accel(r4, v4, alt);
+/**
+ * One RK4 step of the translational state: [r, v] after it. alt: the height to take the air at
+ * throughout, m; NaN: worked out afresh at each of its four points.
+ */
+function rk4(r: V3, v: V3, dt: number, alt: number, model: EntryModel, mass: number): [V3, V3] {
+  const [x, y, z] = r;
+  const [vx, vy, vz] = v;
+  const fresh = Number.isNaN(alt);
+  const h = dt / 2;
+  coastAccel(x, y, z, vx, vy, vz, fresh ? heightAt(x, y, z) : alt, model, mass);
+  const a1x = ax, a1y = ay, a1z = az;
+  let px = x + vx * h, py = y + vy * h, pz = z + vz * h;
+  const v2x = vx + a1x * h, v2y = vy + a1y * h, v2z = vz + a1z * h;
+  coastAccel(px, py, pz, v2x, v2y, v2z, fresh ? heightAt(px, py, pz) : alt, model, mass);
+  const a2x = ax, a2y = ay, a2z = az;
+  px = x + v2x * h;
+  py = y + v2y * h;
+  pz = z + v2z * h;
+  const v3x = vx + a2x * h, v3y = vy + a2y * h, v3z = vz + a2z * h;
+  coastAccel(px, py, pz, v3x, v3y, v3z, fresh ? heightAt(px, py, pz) : alt, model, mass);
+  const a3x = ax, a3y = ay, a3z = az;
+  px = x + v3x * dt;
+  py = y + v3y * dt;
+  pz = z + v3z * dt;
+  const v4x = vx + a3x * dt, v4y = vy + a3y * dt, v4z = vz + a3z * dt;
+  coastAccel(px, py, pz, v4x, v4y, v4z, fresh ? heightAt(px, py, pz) : alt, model, mass);
+  const s = dt / 6;
   return [
-    add(r, scale(add(add(v, scale(v2, 2)), add(scale(v3, 2), v4)), dt / 6)),
-    add(v, scale(add(add(k1v, scale(k2v, 2)), add(scale(k3v, 2), k4v)), dt / 6)),
+    [x + (vx + v2x * 2 + (v3x * 2 + v4x)) * s, y + (vy + v2y * 2 + (v3y * 2 + v4y)) * s, z + (vz + v2z * 2 + (v3z * 2 + v4z)) * s],
+    [vx + (a1x + a2x * 2 + (a3x * 2 + ax)) * s, vy + (a1y + a2y * 2 + (a3y * 2 + ay)) * s, vz + (a1z + a2z * 2 + (a3z * 2 + az)) * s],
   ];
 }
 
@@ -218,7 +261,7 @@ export function propagate(r0: V3, v0: V3, t0: number, t1: number, model: EntryMo
   while (t < t1 - 1e-9) {
     const alt = norm(r) - 6371e3; // rough (step size only)
     const dt = Math.min(stepSize(alt), maxStep, t1 - t);
-    [r, v] = rk4(r, v, dt, alt, (rr, vv) => coastAccel(rr, vv, ecefToGeodetic(eciToEcef(rr, t)).h, model, mass));
+    [r, v] = rk4(r, v, dt, NaN, model, mass);
     t += dt;
   }
   return { r, v };

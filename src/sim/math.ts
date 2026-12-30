@@ -17,7 +17,9 @@ export const cross = (a: V3, b: V3): V3 => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-export const norm = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+// (Not Math.hypot: that guards against numbers too big or small to square, which nothing here is, and takes
+// several times as long; the reentry guidance takes millions of these.)
+export const norm = (a: V3): number => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 export const normalize = (a: V3): V3 => {
   const n = norm(a);
   return n > 0 ? [a[0] / n, a[1] / n, a[2] / n] : [0, 0, 0];
@@ -37,7 +39,7 @@ export function qmul(a: Q, b: Q): Q {
 export const qconj = (q: Q): Q => [q[0], -q[1], -q[2], -q[3]];
 
 export function qnormalize(q: Q): Q {
-  const n = Math.hypot(q[0], q[1], q[2], q[3]);
+  const n = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
   return [q[0] / n, q[1] / n, q[2] / n, q[3] / n];
 }
 

@@ -36,6 +36,20 @@ export function ecefToGeodetic(p: V3): Geodetic {
   return { lat, lon: Math.atan2(y, x), h };
 }
 
+/** ecefToGeodetic's height alone, from a position in either frame (the Earth's turning doesn't change it), m. */
+export function heightAt(x: number, y: number, z: number): number {
+  const rho = Math.sqrt(x * x + y * y);
+  if (rho < 1e-6) return Math.abs(z) - RP_BOWRING;
+  const th = Math.atan2(z * RE, rho * RP_BOWRING);
+  const st = Math.sin(th);
+  const ct = Math.cos(th);
+  const lat = Math.atan2(z + EP2 * RP_BOWRING * st * st * st, rho - E2 * RE * ct * ct * ct);
+  const sl = Math.sin(lat);
+  return rho / Math.cos(lat) - RE / Math.sqrt(1 - E2 * sl * sl);
+}
+const RP_BOWRING = RE * Math.sqrt(1 - E2);
+const EP2 = (RE * RE - RP_BOWRING * RP_BOWRING) / (RP_BOWRING * RP_BOWRING);
+
 export const earthAngle = (t: number): number => OMEGA_E * t;
 
 export function eciToEcef(r: V3, t: number): V3 {

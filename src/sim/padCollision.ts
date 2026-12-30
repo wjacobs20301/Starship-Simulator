@@ -285,10 +285,29 @@ export function towerContact(pad: number, t: TowerState, cyl: Cylinder): Contact
   return best;
 }
 
+/** Each tower with all it reaches, as a circle on the ground round its middle and a height, m. */
+const TOWER_REACH = PAD_COLLIDERS.map((p) => {
+  const e = p.tower.reduce((s, b) => s + b.e, 0) / p.tower.length;
+  const n = p.tower.reduce((s, b) => s + b.n, 0) / p.tower.length;
+  const boxes = Math.max(...p.tower.map((b) => Math.hypot(b.e - e, b.n - n) + Math.hypot(b.a, b.b)));
+  const pivots = [toEnu(p.carriage.pos[0], p.carriage.pos[1], p.carriage.pos[2]), toEnu(p.qd.pos[0], p.qd.pos[1], p.qd.pos[2])];
+  const swung = Math.max(...pivots.map((h) => Math.hypot(h[0] - e, h[1] - n)));
+  return { e, n, r: Math.max(boxes, swung + Math.max(ARM_REACH, QD_REACH)), top: Math.max(...p.tower.map((b) => b.u1)) + 60 };
+});
+
+/** Whether a vehicle is so far from a tower that nothing of either can touch (nearly all of a flight). */
+function clearOf(pad: number, cyl: Cylinder): boolean {
+  const t = TOWER_REACH[pad];
+  // (By its nearer end, less its whole length: a long body can lie across.)
+  const len = norm(sub(cyl.b, cyl.a)) + cyl.r;
+  return Math.min(cyl.a[2], cyl.b[2]) - cyl.r > t.top || Math.min(Math.hypot(cyl.a[0] - t.e, cyl.a[1] - t.n), Math.hypot(cyl.b[0] - t.e, cyl.b[1] - t.n)) - len > t.r;
+}
+
 /** The deepest contact of a vehicle with any tower or arm. */
 export function deepestContact(cyl: Cylinder, towers: TowerState[]): Contact | null {
   let best: Contact | null = null;
   towers.forEach((t, pad) => {
+    if (clearOf(pad, cyl)) return;
     for (const c of [armContact(pad, 'L', t, cyl), armContact(pad, 'R', t, cyl), qdContact(pad, t, cyl), towerContact(pad, t, cyl)]) {
       if (c && (!best || c.depth > best.depth)) best = c;
     }

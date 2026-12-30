@@ -45,6 +45,20 @@ export interface AtmosphereState {
   a: number; // speed of sound, m/s
 }
 
+/** atmosphere()'s density alone, kg/m^3 (the trajectory predictor asks for it millions of times). */
+export function airDensity(zGeometric: number): number {
+  const z = Math.max(zGeometric, -1000);
+  const h = (R0 * z) / (R0 + z);
+  if (h >= H_TOP) return atmosphere(zGeometric).rho;
+  let i = LAYERS.length - 1;
+  while (i > 0 && h < LAYERS[i][0]) i--;
+  const layer = LAYERS[i];
+  const [hb, Tb, L, pb] = [layer[0], layer[1], layer[2], layer[3]];
+  const T = Tb + L * (h - hb);
+  const p = L === 0 ? pb * Math.exp((-G0 * (h - hb)) / (R_AIR * Tb)) : pb * Math.pow(Tb / T, G0 / (R_AIR * L));
+  return p / (R_AIR * T);
+}
+
 export function atmosphere(zGeometric: number): AtmosphereState {
   // Slightly below the ellipsoid the troposphere equations extrapolate fine; clamp far below.
   const z = Math.max(zGeometric, -1000);

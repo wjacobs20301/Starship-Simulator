@@ -32,7 +32,8 @@ export const SHIP_ENTRY_MODEL: EntryModel = {
   dragArea: 339,
   liftToDrag: (speed) => {
     const mach = speed / 297;
-    return 0.53 * interp(LD_MACH, mach) * alphaAero(entryAlpha(mach)).ld;
+    if (mach >= 6) return LD_HYPERSONIC;
+    return 0.53 * interp(LD_MACH, mach) * alphaLd(entryAlpha(mach));
   },
 };
 
@@ -52,18 +53,19 @@ const ALPHA_AERO: readonly (readonly [number, number, number])[] = [
   [85, 0.19, 1.24],
   [90, 0.06, 1.24],
 ];
-function alphaAero(alpha: number): { ld: number; drag: number } {
+/** A column of ALPHA_AERO at this angle of attack, rad: 1 the lift-to-drag ratio, 2 the drag. */
+function alphaAero(alpha: number, column: 1 | 2): number {
   const a = clamp(alpha / DEG, 55, 90);
-  for (let i = 1; i < ALPHA_AERO.length; i++) {
-    const [a1, l1, d1] = ALPHA_AERO[i];
-    const [a0, l0, d0] = ALPHA_AERO[i - 1];
-    if (a <= a1) {
-      const f = (a - a0) / (a1 - a0);
-      return { ld: l0 + (l1 - l0) * f, drag: d0 + (d1 - d0) * f };
-    }
-  }
-  return { ld: 0.06, drag: 1.24 };
+  let i = 1;
+  while (i < ALPHA_AERO.length - 1 && a > ALPHA_AERO[i][0]) i++;
+  const lo = ALPHA_AERO[i - 1];
+  const hi = ALPHA_AERO[i];
+  return lo[column] + (hi[column] - lo[column]) * ((a - lo[0]) / (hi[0] - lo[0]));
 }
+const alphaLd = (alpha: number) => alphaAero(alpha, 1);
+const alphaDrag = (alpha: number) => alphaAero(alpha, 2);
+/** The ratio at the attitude the schedule holds from Mach 6 up, where most of the glide is: worked out once. */
+const LD_HYPERSONIC = 0.53 * alphaLd(entryAlpha(30));
 
 /** Bank the entry guidance prefers to stay within, rad: past it, it pitches up first. */
 const ENTRY_SOFT_BANK = 40 * DEG;
@@ -82,20 +84,19 @@ export function entryAlphaFlown(mach: number, alphaUp: number): number {
 export function entryModel(bank: number, alphaUp: number): EntryModel {
   const base = SHIP_ENTRY_MODEL.liftToDrag!;
   const a0 = entryAlpha(30);
-  const up = alphaAero(a0 + alphaUp);
-  const cb = Math.cos(bank);
+    const cb = Math.cos(bank);
   // (Above Mach 3 the schedule holds the entry attitude: one ratio for the whole hypersonic
   // glide, worked out once; the predictor asks this every step.)
-  const hyper = up.ld * cb;
+  const hyper = alphaLd(a0 + alphaUp) * cb;
   return {
-    dragArea: SHIP_ENTRY_MODEL.dragArea * up.drag,
+    dragArea: SHIP_ENTRY_MODEL.dragArea * alphaDrag(a0 + alphaUp),
     liftToDrag: alphaUp <= 0
       ? (sp) => base(sp) * cb
       : (sp) => {
           if (sp > 900) return base(sp) * hyper;
           const sched = entryAlpha(sp / 300);
           const flown = Math.max(sched, a0 + alphaUp);
-          return base(sp) * (alphaAero(flown).ld / alphaAero(sched).ld) * cb;
+          return base(sp) * (alphaLd(flown) / alphaLd(sched)) * cb;
         },
   };
 }
@@ -175,8 +176,8 @@ export const gulfPlanProfile: EntryProfile = { bank: GULF_BANK, alphaUp: GULF_UP
 export function profileModel(p: EntryProfile): EntryModel {
   const base = SHIP_ENTRY_MODEL.liftToDrag!;
   const a0 = entryAlpha(30);
-  const before = alphaAero(a0 + p.alphaUp);
-  const turn = alphaAero(a0 + p.turnUp);
+  const before = { ld: alphaLd(a0 + p.alphaUp), drag: alphaDrag(a0 + p.alphaUp) };
+  const turn = { ld: alphaLd(a0 + p.turnUp), drag: alphaDrag(a0 + p.turnUp) };
   return {
     dragArea: SHIP_ENTRY_MODEL.dragArea,
     dragAt: (sp) => (sp > TURN_SPEED ? before.drag : turn.drag),
@@ -185,7 +186,7 @@ export function profileModel(p: EntryProfile): EntryModel {
       if (sp > TURN_SPEED) return base(sp) * before.ld;
       if (sp > 900 || p.turnUp <= 0) return base(sp) * (p.turnUp <= 0 ? 1 : turn.ld);
       const sched = entryAlpha(sp / 300);
-      return base(sp) * (alphaAero(Math.max(sched, a0 + p.turnUp)).ld / alphaAero(sched).ld);
+      return base(sp) * (alphaLd(Math.max(sched, a0 + p.turnUp)) / alphaLd(sched));
     },
   };
 }
