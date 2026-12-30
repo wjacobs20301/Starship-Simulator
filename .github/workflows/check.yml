@@ -1,4 +1,5 @@
-# On every push and pull request: the types and the production build, and the tests. (The flight
+# On every push and pull request: the types and the production build, that build played in a browser
+# (scripts/smoke.ts: it loads, draws and launches), and the tests. (The flight
 # tests are heavy, so they're split over four machines; the terrain and globe tiles aren't needed
 # for them.) The server only deploys a commit this has passed for (deploy/deploy.sh asks GitHub for
 # this file's runs by its name: rename it there too).
@@ -21,6 +22,15 @@ jobs:
       - run: npm ci
       # (The type check, then the build, as the server runs it.)
       - run: npm run build
+      # (In the Chrome that's on GitHub's machines.)
+      - run: npm run smoke -- --shots=smoke-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-shots
+          path: smoke-shots
+          retention-days: 14
+          if-no-files-found: ignore
   test:
     name: test (${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
