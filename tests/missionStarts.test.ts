@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Simulation } from '../src/sim/simulation';
 import { distanceKm } from '../src/game/missions';
+import { MADE_STARTS, madeStart, oceanFor, startMission } from '../src/worker/missionStart';
 
 // Missions that start part-way through a flight: the flight is run ahead to there.
 describe('mission start points', () => {
@@ -54,5 +55,62 @@ describe('mission start points', () => {
     expect(top).toBeLessThan(120e3);
     expect(ship.status).toBe('landed');
     expect(distanceKm(s.telemetry, target)).toBeLessThan(50);
+  });
+});
+
+// The same starts as the game takes them: loaded from flights made beforehand (worker/missionStart.ts).
+describe('mission starts made beforehand', () => {
+  const ready = (start: (typeof MADE_STARTS)[number], pad: number, options = {}) => {
+    const sim = new Simulation();
+    sim.launchPad = pad;
+    sim.boosterOcean = oceanFor(start);
+    sim.configure(options);
+    sim.reset();
+    return sim;
+  };
+
+  // If this fails after a change to the simulation, the flights are out of date: npm run mission-starts.
+  it.each(MADE_STARTS)('%s: where flying there still gets to', { timeout: 300_000 }, (start) => {
+    const flown = ready(start, 0);
+    flown.startAt(start);
+    const loaded = ready(start, 0);
+    startMission(loaded, start);
+    expect(loaded.mission.phase).toBe(flown.mission.phase);
+    expect(loaded.vehicles.map((v) => v.id)).toEqual(flown.vehicles.map((v) => v.id));
+    expect(Math.abs(loaded.t - flown.t)).toBeLessThan(5);
+    const [a, b] = [flown.snapshot(), loaded.snapshot()];
+    a.vehicles.forEach((v, i) => {
+      const w = b.vehicles[i];
+      expect(distanceKm(v.telemetry, w.telemetry)).toBeLessThan(start === 'entry' ? 50 : 2);
+      expect(Math.abs(v.telemetry.altitude - w.telemetry.altitude)).toBeLessThan(1000);
+      expect(Math.abs(v.telemetry.speed - w.telemetry.speed)).toBeLessThan(15);
+      expect(w.telemetry.mass / v.telemetry.mass).toBeCloseTo(1, 1);
+    });
+  });
+
+  it('there is one for each start and pad, and it loads and flies on', () => {
+    for (const start of MADE_STARTS) {
+      for (const pad of [0, 1]) {
+        const sim = ready(start, pad, { faultSeed: 5, deploy: 'manual' });
+        const flying = vi.spyOn(sim, 'startAt');
+        startMission(sim, start);
+        expect(flying).not.toHaveBeenCalled();
+        expect(sim.launchPad).toBe(pad);
+        expect(sim.options.faultSeed).toBe(5);
+        const t = sim.t;
+        for (let i = 0; i < 200; i++) sim.step();
+        expect(sim.t).toBeCloseTo(t + 2, 3);
+        expect(sim.vehicles.every((v) => v.status === 'flight')).toBe(true);
+      }
+    }
+  });
+
+  it('is not used for a flight with anything unusual about it', () => {
+    expect(madeStart('entry', 0, null, {})).not.toBeNull();
+    expect(madeStart('entry', 0, null, { faults: 'random' })).toBeNull();
+    expect(madeStart('entry', 0, null, { tiles: 'random' })).toBeNull();
+    expect(madeStart('entry', 0, null, { payload: 'starlink' })).toBeNull();
+    expect(madeStart('separation', 0, null, {})).toBeNull();
+    expect(madeStart('rollout', 0, null, {})).toBeNull();
   });
 });

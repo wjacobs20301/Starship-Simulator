@@ -5,6 +5,7 @@ import { AutoStack } from '../sim/autoStack';
 import { DEFAULT_ENV } from '../sim/dynamics';
 import { DT, PHYSICS_WARP_MAX, Simulation } from '../sim/simulation';
 import { Land } from '../weather/model';
+import { startMission } from './missionStart';
 import type { FromWorker, SaveReply, ToWorker, WarpTarget } from './protocol';
 import { type FlightWeather, flightWeather, loadFlight, saveFlight } from './savedFlight';
 
@@ -66,7 +67,7 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
         sim.boosterOcean = msg.boosterOcean ?? null;
         sim.configure(msg.options ?? {});
         sim.reset();
-        if (msg.start && msg.start !== 'pad') sim.startAt(msg.start);
+        if (msg.start && msg.start !== 'pad') startMission(sim, msg.start);
         sceneId++;
       }
       warpTo = null;
