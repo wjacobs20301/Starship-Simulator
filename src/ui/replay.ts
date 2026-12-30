@@ -1,10 +1,12 @@
 // Instant replay: the last few minutes of the flight, kept as the sim sent them, played back
 // through the same renderer (any camera, any speed, scrubbed back and forth) while the live
 // flight waits, paused. The snapshots are stored as they came (without their one-off events,
-// so a replay doesn't log, score or sound them again), one every 1/30 s of sim time at most.
+// so a replay doesn't log, score or sound them again), one every 1/30 s of sim time at most, packed
+// small (snapshotStore.ts).
 
 import type { Snapshot } from '../sim/simulation';
 import { escapeHtml, keyText } from './keyLabels';
+import { SnapshotStore } from './snapshotStore';
 
 /** Snapshots kept: 5 minutes at 30 a second. */
 const CAPACITY = 9000;
@@ -18,7 +20,7 @@ const clock = (t: number | null) => {
 };
 
 export class Replay {
-  private buf: Snapshot[] = [];
+  private buf = new SnapshotStore<Snapshot>(CAPACITY);
   active = false;
   playing = true;
   private speedIx = 3;
@@ -37,17 +39,20 @@ export class Replay {
 
   /** Each live snapshot (not while replaying). */
   record(s: Snapshot): void {
-    const last = this.buf[this.buf.length - 1];
+    const last = this.buf.length ? this.timeAt(this.buf.length - 1) : null;
     // (A new flight or scene starts the replay over.)
-    if (last && (s.t < last.t || s.t - last.t > 600)) this.buf.length = 0;
-    else if (last && s.t - last.t < 1 / 30) return;
+    if (last !== null && (s.t < last || s.t - last > 600)) this.buf.clear();
+    else if (last !== null && s.t - last < 1 / 30) return;
     this.buf.push({ ...s, events: [] });
-    if (this.buf.length > CAPACITY) this.buf.splice(0, this.buf.length - CAPACITY);
+  }
+
+  private timeAt(i: number): number {
+    return this.buf.number(i, 't');
   }
 
   /** Whether there's anything to replay (a few seconds at least). */
   get available(): boolean {
-    return this.buf.length > 30 && this.buf[this.buf.length - 1].t - this.buf[0].t > 3;
+    return this.buf.length > 30 && this.timeAt(this.buf.length - 1) - this.timeAt(0) > 3;
   }
 
   start(now: number): void {
@@ -56,8 +61,8 @@ export class Replay {
     this.playing = true;
     this.speedIx = 3;
     // From 30 s back (or the start of what's kept).
-    const end = this.buf[this.buf.length - 1].t;
-    this.t = Math.max(this.buf[0].t, end - 30);
+    const end = this.timeAt(this.buf.length - 1);
+    this.t = Math.max(this.timeAt(0), end - 30);
     this.lastNow = now;
     this.bar.classList.remove('hidden');
   }
@@ -77,7 +82,7 @@ export class Replay {
 
   seek(seconds: number): void {
     if (!this.buf.length) return;
-    this.t = Math.max(this.buf[0].t, Math.min(this.buf[this.buf.length - 1].t, this.t + seconds));
+    this.t = Math.max(this.timeAt(0), Math.min(this.timeAt(this.buf.length - 1), this.t + seconds));
   }
 
   /**
@@ -88,7 +93,7 @@ export class Replay {
     if (!this.buf.length) return null;
     const dt = Math.min(0.1, (now - this.lastNow) / 1000);
     this.lastNow = now;
-    const first = this.buf[0].t, last = this.buf[this.buf.length - 1].t;
+    const first = this.timeAt(0), last = this.timeAt(this.buf.length - 1);
     if (this.playing) this.t += dt * SPEEDS[this.speedIx];
     if (this.t >= last) {
       this.t = last;
@@ -99,10 +104,10 @@ export class Replay {
     let lo = 0, hi = this.buf.length - 1;
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
-      if (this.buf[mid].t <= this.t) lo = mid;
+      if (this.timeAt(mid) <= this.t) lo = mid;
       else hi = mid;
     }
-    const a = this.buf[lo], b = this.buf[hi];
+    const a = this.buf.get(lo), b = this.buf.get(hi);
     const f = b.t > a.t ? Math.min(1, Math.max(0, (this.t - a.t) / (b.t - a.t))) : 1;
     const span = Math.max(1e-6, last - first);
     const pct = ((this.t - first) / span) * 100;
