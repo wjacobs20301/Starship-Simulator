@@ -2,6 +2,7 @@
 // flight (collected from snapshots and the event log by MissionTracker) and a score out of 1000.
 // Pure logic (no DOM), so the headless tests can fly missions too.
 
+import { DescentLog, type DescentSample } from './descent';
 import { PAD } from '../sim/constants';
 import { MISSION } from '../sim/config/starshipV3';
 import type { ScriptedFault } from '../sim/engineFaults';
@@ -75,6 +76,10 @@ export interface Objective {
 export interface ScoreLine {
   label: string;
   points: number;
+  /** The most it could have been. */
+  max: number;
+  /** What it was for, where the debrief's graphs show it: speed at the end, or the place. */
+  about?: 'speed' | 'place';
 }
 
 export interface MissionSetup {
@@ -189,9 +194,11 @@ const splashInZone: Objective = {
 /** Points for landing close: full at 0, none at `max`. */
 const precision = (label: string, max: number, value: number, limit: number): ScoreLine => ({
   label,
+  max,
+  about: /m\/s\)$/.test(label) ? 'speed' : 'place',
   points: Math.round(max * clamp01(1 - value / limit)),
 });
-const done = (o: Objective, r: FlightRecord, points: number): ScoreLine => ({ label: o.label, points: o.check(r) === 'done' ? points : 0 });
+const done = (o: Objective, r: FlightRecord, points: number): ScoreLine => ({ label: o.label, points: o.check(r) === 'done' ? points : 0, max: points });
 
 export const MISSIONS: MissionDef[] = [
   // --- Hand-flown: autopilot off for what you fly, from the pad or from part-way through ---
@@ -235,7 +242,7 @@ export const MISSIONS: MissionDef[] = [
     ],
     score(r) {
       const lines = missionById('orbit').objectives.map((o) => done(o, r, 300));
-      if (missionById('orbit').objectives[2].check(r) === 'done') lines.push({ label: `Delta-v left (${Math.round(r.shipDeltaV)} m/s)`, points: Math.round(Math.min(100, r.shipDeltaV / 10)) });
+      if (missionById('orbit').objectives[2].check(r) === 'done') lines.push({ label: `Delta-v left (${Math.round(r.shipDeltaV)} m/s)`, points: Math.round(Math.min(100, r.shipDeltaV / 10)), max: 100 });
       return lines;
     },
   },
@@ -293,7 +300,7 @@ export const MISSIONS: MissionDef[] = [
     score(r) {
       const [entry, soft, zone] = missionById('landing').objectives;
       const lines = [done(entry, r, 300), done(soft, r, 250), done(zone, r, 150)];
-      lines.push({ label: `Heat shield condition (${Math.round((1 - r.shipHeat) * 100)}%)`, points: r.entrySurvived ? Math.round(100 * (1 - r.shipHeat)) : 0 });
+      lines.push({ label: `Heat shield condition (${Math.round((1 - r.shipHeat) * 100)}%)`, points: r.entrySurvived ? Math.round(100 * (1 - r.shipHeat)) : 0, max: 100 });
       if (r.splash) {
         lines.push(precision(`Touchdown (${r.splash.speed.toFixed(1)} m/s)`, 100, r.splash.speed, 8));
         lines.push(precision(`On target (${r.splash.km.toFixed(0)} km)`, 100, r.splash.km, SPLASH_ZONE_KM));
@@ -484,7 +491,15 @@ export interface MissionResult {
   lines: ScoreLine[];
   total: number;
   grade: string;
+  /** Hand-flown landings: the way down (descent.ts), and whether the vehicle was lost. */
+  descent?: DescentSample[];
+  wrecked?: boolean;
+  /** Down in one piece: how fast (m/s) and how far off (m), as scored. */
+  end?: { speed: number; off: number };
 }
+
+/** The missions that are a landing by hand from part-way down. */
+const descentLog = (m: MissionDef): DescentLog | null => (m.setup.start && m.setup.fly && m.setup.fly !== 'stack' ? new DescentLog(m.target ?? 'tower') : null);
 
 /** Follows a flight and scores it against a mission. */
 export class MissionTracker {
@@ -493,7 +508,12 @@ export class MissionTracker {
   private splashSpeed: number | null = null;
   private boosterSplashSpeed: number | null = null;
 
-  constructor(public mission: MissionDef) {}
+  /** The way down, on a mission that's a landing by hand. */
+  private descent: DescentLog | null = null;
+
+  constructor(public mission: MissionDef) {
+    this.descent = descentLog(mission);
+  }
 
   reset(mission = this.mission): void {
     this.mission = mission;
@@ -501,6 +521,7 @@ export class MissionTracker {
     this.result = null;
     this.splashSpeed = null;
     this.boosterSplashSpeed = null;
+    this.descent = descentLog(mission);
   }
 
   states(): ObjectiveState[] {
@@ -511,7 +532,7 @@ export class MissionTracker {
   saveState(): unknown {
     // (finished: the result was given out already. A flight goes on after its mission is over,
     // "Keep watching", and is saved like any other.)
-    return JSON.parse(JSON.stringify({ record: this.record, splashSpeed: this.splashSpeed, boosterSplashSpeed: this.boosterSplashSpeed, finished: this.result !== null }));
+    return JSON.parse(JSON.stringify({ record: this.record, splashSpeed: this.splashSpeed, boosterSplashSpeed: this.boosterSplashSpeed, finished: this.result !== null, descent: this.descent?.samples }));
   }
 
   /**
@@ -520,11 +541,13 @@ export class MissionTracker {
    * record, and update() doesn't hand it out a second time (no results screen for it on loading).
    */
   loadState(saved: unknown): void {
-    const s = (saved ?? {}) as { record?: Partial<FlightRecord>; splashSpeed?: unknown; boosterSplashSpeed?: unknown; finished?: unknown };
+    const s = (saved ?? {}) as { record?: Partial<FlightRecord>; splashSpeed?: unknown; boosterSplashSpeed?: unknown; finished?: unknown; descent?: unknown };
     this.record = { ...emptyRecord(), ...(typeof s.record === 'object' && s.record ? s.record : {}) };
     this.splashSpeed = typeof s.splashSpeed === 'number' ? s.splashSpeed : null;
     this.boosterSplashSpeed = typeof s.boosterSplashSpeed === 'number' ? s.boosterSplashSpeed : null;
     this.result = null;
+    this.descent = descentLog(this.mission);
+    this.descent?.load(s.descent);
     if (s.finished === true) {
       const { lines, total } = this.score();
       this.result = { mission: this.mission, states: this.states(), lines, total, grade: grade(total) };
@@ -581,11 +604,15 @@ export class MissionTracker {
     if (ship?.status === 'destroyed') r.shipLost = true;
     for (const v of [stack, ship]) if (v && v.status === 'flight') r.maxAlt = Math.max(r.maxAlt, v.telemetry.altitude);
     if (ship) this.followShip(ship);
+    const flown = find(this.mission.setup.fly ?? '');
+    if (flown) this.descent?.add(flown);
     if (this.result) return null;
     const states = this.states();
     if (!states.length || states.some((x) => x === 'pending')) return null;
     const { lines, total } = this.score();
-    this.result = { mission: this.mission, states, lines, total, grade: grade(total) };
+    const down = this.mission.setup.fly === 'ship' ? r.splash : r.boosterSplash;
+    const end = this.mission.setup.fly === 'booster' && r.caught ? r.caught : down ? { speed: down.speed, off: down.km * 1000 } : undefined;
+    this.result = { mission: this.mission, end, states, lines, total, grade: grade(total), descent: this.descent?.samples.slice(), wrecked: r.stackLost || (this.mission.setup.fly === 'ship' ? r.shipLost : r.boosterLost) };
     return this.result;
   }
 

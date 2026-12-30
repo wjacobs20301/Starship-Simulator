@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOOSTER_OCEAN_ENU, MissionTracker, missionById } from '../src/game/missions';
+import { debriefOf } from '../src/game/descent';
 import { throttleForThrust } from '../src/sim/engine';
 import { Simulation } from '../src/sim/simulation';
 
@@ -43,7 +44,10 @@ describe('missions and scoring', () => {
     // (From the mission's start the autopilot flies the landing burn here; the player's part
     // tested is the final approach and catch.)
     sim.startAt(def.setup.start!);
-    while (!sim.events.some((e) => /^Final approach/.test(e.text))) sim.step();
+    for (let i = 0; !sim.events.some((e) => /^Final approach/.test(e.text)); i++) {
+      if (i % 20 === 0) tracker.update(sim.snapshot());
+      sim.step();
+    }
     const b = sim.find('booster')!;
     const br = sim.mission.boosterReturn!;
     // A steady player: TGT holds the lean, the throttle holds a gentle sink (pausing if off-line).
@@ -64,6 +68,13 @@ describe('missions and scoring', () => {
     expect(b.status).toBe('caught');
     expect(result).not.toBeNull();
     expect(result!.total).toBeGreaterThan(700);
+    // (The way down kept for the debrief, ending as it was scored.)
+    const d = debriefOf(result!)!;
+    expect(d.you.length).toBeGreaterThan(50);
+    expect(d.you[0].h).toBeGreaterThan(8e3);
+    expect(d.you[d.you.length - 1]).toMatchObject({ v: tracker.record.caught!.speed, off: tracker.record.caught!.off });
+    expect(d.you[d.you.length - 2].off).toBeLessThan(5);
+    expect(d.lost.reduce((a, l) => a + l.points, 0)).toBe(1000 - result!.total);
   });
 
   it('Ship Landing: hold ENT through entry, flip and burn to a soft splashdown', { timeout: 300_000 }, () => {

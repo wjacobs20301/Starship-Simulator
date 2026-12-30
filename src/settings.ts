@@ -31,6 +31,8 @@ export interface Settings {
    * coarser clouds and shadows; 'low' no shadows or glow as well, for slow graphics cards.
    */
   detail: 'high' | 'medium' | 'low';
+  /** Less movement on screen (ui/a11y.ts): as the system is set, or always / never. */
+  motion: 'system' | 'reduced' | 'full';
   /** How far a drag or a controller's stick turns the camera (1 = normal). */
   cameraSpeed: number;
   /**
@@ -50,11 +52,13 @@ export interface Settings {
   freeStarlink: boolean;
   /** Free roam: it starts with the ship rolling out from the Starfactory on its transport, the booster alone on the mount. */
   freeRollout: boolean;
+  /** The guided first flight has been flown (the main menu stops offering it first). */
+  guided: boolean;
   /** Keys the player has changed (ui/keys.ts): action -> key, '' for none. The rest are the defaults. */
   keys: KeyOverrides;
 }
 
-const DEFAULTS: Settings = { shipSerial: 'SN41', muted: false, volume: 1, uiScale: 1, detail: 'high', cameraSpeed: 1, renderScale: 'auto', clouds: true, freeWeather: 'starbase', engineFailures: false, tileLoss: false, freeStarlink: false, freeRollout: false, keys: {} };
+const DEFAULTS: Settings = { shipSerial: 'SN41', muted: false, volume: 1, uiScale: 1, detail: 'high', motion: 'system', cameraSpeed: 1, renderScale: 'auto', clouds: true, freeWeather: 'starbase', engineFailures: false, tileLoss: false, freeStarlink: false, freeRollout: false, guided: false, keys: {} };
 const STORAGE_KEY = 'starship-sim.settings';
 
 function load(): Settings {
@@ -70,6 +74,8 @@ function load(): Settings {
     s.uiScale = num(s.uiScale, 0.8, 1.5, 1);
     s.cameraSpeed = num(s.cameraSpeed, 0.25, 3, 1);
     if (!['high', 'medium', 'low'].includes(s.detail)) s.detail = 'high';
+    if (!['system', 'reduced', 'full'].includes(s.motion)) s.motion = 'system';
+    s.guided = s.guided === true;
     s.keys = cleanKeys(s.keys);
     s.shipSerial = String(s.shipSerial ?? '').replace(/[^A-Za-z0-9 -]/g, '').slice(0, 6) || DEFAULTS.shipSerial;
     return s;

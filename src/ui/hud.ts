@@ -4,6 +4,7 @@
 import type { Snapshot } from '../sim/simulation';
 import { onSettingsChange } from '../settings';
 import type { MissionId } from '../game/missions';
+import type { Announcer } from './a11y';
 import { Webcast, formatClock } from './webcast';
 import { keyText, withKeyNames } from './keyLabels';
 
@@ -19,7 +20,7 @@ export class Hud {
   private orbit = $('#orbit');
   private lastStatus = '';
 
-  constructor() {
+  constructor(private announcer?: Announcer) {
     onSettingsChange((s) => this.webcast.setShipName(`STARSHIP · ${s.shipSerial.toUpperCase()}`));
   }
 
@@ -43,7 +44,10 @@ export class Hud {
           ? `You fly this one · ${keyText('launch').toUpperCase()} to launch · ${keyText('manual')} for autopilot`
           : `Autopilot flies · ${keyText('launch').toUpperCase()} to launch · ${keyText('manual')} to fly it yourself`
         : (s.shipPhase && SHIP_PHASE_LABEL[s.shipPhase]) || PHASE_LABEL[s.phase];
-    if (this.phase.textContent !== label) this.phase.textContent = label;
+    if (this.phase.textContent !== label) {
+      this.phase.textContent = label;
+      if (!document.body.classList.contains('menu-open')) this.announcer?.say(label);
+    }
     const ship = s.vehicles.find((v) => v.id === 'ship');
     const orbit =
       ship && ship.telemetry.altitude > 80e3
@@ -70,13 +74,14 @@ export class Hud {
       this.status.innerHTML = status;
       this.lastStatus = status;
     }
-    this.logEvents(s.events);
+    this.logEvents(s.events, true);
   }
 
   /** Add events to the log (a snapshot's new ones; a saved flight's whole log, on taking it up). */
-  logEvents(events: readonly { missionTime: number | null; text: string }[]): void {
+  logEvents(events: readonly { missionTime: number | null; text: string }[], say = false): void {
     for (const e of events) {
       const row = document.createElement('div');
+      if (say) this.announcer?.say(withKeyNames(e.text));
       row.innerHTML = `<b>${formatClock(e.missionTime)}</b> ${withKeyNames(e.text)}`;
       this.log.prepend(row);
     }
@@ -85,6 +90,7 @@ export class Hud {
   clearLog(): void {
     this.log.innerHTML = '';
     this.webcast.reset();
+    this.announcer?.clear();
   }
 }
 

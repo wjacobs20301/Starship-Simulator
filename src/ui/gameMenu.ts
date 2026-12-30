@@ -2,6 +2,7 @@
 // controls, credits) over a slowly turning view of the pad, and the pause menu (Esc) over the
 // frozen flight. One overlay: a column of big text items on the left, the chosen page beside it.
 
+import { describeControls } from './a11y';
 import { MISSIONS, type MissionDef, type MissionId } from '../game/missions';
 import { MAX_MANUAL, NAME_MAX, type SaveEntry, latestSave, manualTarget } from '../game/savedFlight';
 import { FREE_WEATHER, type FreeWeather, WEATHER_AVAILABLE, WEATHER_NAME, onSettingsChange, settings, updateSettings } from '../settings';
@@ -70,6 +71,8 @@ const ITEMS: Record<MenuKind, Item[]> = {
 export interface MenuHandlers {
   /** Set up a mission on the chosen pad (0 = Pad 1); Space starts the countdown. */
   launch(id: MissionId, pad: number): void;
+  /** The guided first flight: the Hand-Flown Ascent with prompts (game/firstFlight.ts). */
+  guided(pad: number): void;
   /** On the chosen pad with no objectives; launch whenever. */
   freeRoam(pad: number): void;
   /** The saved flights, newest first (game/savedFlight.ts). */
@@ -124,10 +127,11 @@ export class GameMenu {
     this.root.innerHTML = `
       <div class="mn-side">
         <div class="mn-head"></div>
-        <nav class="mn-nav"></nav>
-        <div class="mn-foot"><button title="Next view">›</button><span></span></div>
+        <nav class="mn-nav" aria-label="Menu"></nav>
+        <div class="mn-foot"><button title="Next view" aria-label="Next backdrop">›</button><span></span></div>
       </div>
       <div class="mn-page"></div>`;
+    this.root.setAttribute('role', 'dialog');
     parent.appendChild(this.root);
     this.head = this.root.querySelector('.mn-head')!;
     this.nav = this.root.querySelector('.mn-nav')!;
@@ -139,6 +143,10 @@ export class GameMenu {
       if ((e.target as HTMLElement).closest('[data-continue]')) {
         this.disarm();
         return this.show('saves');
+      }
+      if ((e.target as HTMLElement).closest('[data-guided]')) {
+        this.disarm();
+        return handlers.guided(this.pad);
       }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
       if (!b || !this.kind) return;
@@ -231,6 +239,10 @@ export class GameMenu {
         updateSettings({ detail: button.dataset.detail as 'high' | 'medium' | 'low' });
         return;
       }
+      if (button?.dataset.motion) {
+        updateSettings({ motion: button.dataset.motion as 'system' | 'reduced' | 'full' });
+        return;
+      }
       if (button?.dataset.pad) {
         this.pad = Number(button.dataset.pad);
         this.render();
@@ -254,6 +266,7 @@ export class GameMenu {
         return;
       }
       if (act === 'launch') handlers.launch(this.mission, this.pad);
+      else if (act === 'guided') handlers.guided(this.pad);
       else if (act === 'free') handlers.freeRoam(this.pad);
       else if (act === 'sound') updateSettings({ muted: !settings.muted });
       else if (act === 'fullscreen') toggleFullscreen();
@@ -361,6 +374,11 @@ export class GameMenu {
     return latest ? `<button data-continue class="mn-continue">Continue<small>${escapeHtml(latest.title)} · ${latest.clock}</small></button>` : '';
   }
 
+  /** Main menu: the guided flight, for a player who hasn't flown it (it stays on the Hand-Flown Ascent's page). */
+  private guidedHtml(): string {
+    return settings.guided ? '' : '<button data-guided class="mn-continue">First Flight<small>Fly it yourself, step by step</small></button>';
+  }
+
   /** Controls: the next key pressed is this action's (Esc: leave it as it was). */
   private startRebind(action: KeyAction): void {
     this.endRebind();
@@ -411,13 +429,14 @@ export class GameMenu {
     if (opts.mission) this.mission = opts.mission === 'free' ? 'ift' : opts.mission;
     this.status = opts.status ?? '';
     this.root.className = kind;
+    this.root.setAttribute('aria-label', kind === 'main' ? 'Main menu' : 'Paused');
     document.body.classList.add('menu-open');
     this.head.innerHTML =
       kind === 'main'
         ? '<div class="mn-word">STARSHIP</div><div class="mn-sub">FLIGHT SIMULATOR</div>'
         : `<div class="mn-word">PAUSED</div><div class="mn-sub">${this.status}</div>`;
     // (A flight kept from last time: first in the main menu.)
-    this.nav.innerHTML = (kind === 'main' ? this.continueHtml() : '') + ITEMS[kind]
+    this.nav.innerHTML = (kind === 'main' ? this.continueHtml() + this.guidedHtml() : '') + ITEMS[kind]
       .map((it, i) => `<button data-i="${i}" style="animation-delay:${80 + i * 55}ms">${it.act === 'fullscreen' ? fullscreenLabel() : it.label}</button>`)
       .join('');
     this.show(kind === 'main' ? (opts.page ?? 'free') : 'none');
@@ -447,7 +466,12 @@ export class GameMenu {
     this.current = page;
     if (this.kind === 'main') this.handlers.backdrop(page === 'free' ? this.pad : null);
     if (this.kind) {
-      ITEMS[this.kind].forEach((it, i) => this.nav.querySelector(`[data-i="${i}"]`)?.classList.toggle('on', it.page === page));
+      ITEMS[this.kind].forEach((it, i) => {
+        const b = this.nav.querySelector(`[data-i="${i}"]`);
+        b?.classList.toggle('on', it.page === page);
+        if (it.page === page) b?.setAttribute('aria-current', 'page');
+        else b?.removeAttribute('aria-current');
+      });
       this.nav.querySelector('[data-continue]')?.classList.toggle('on', page === 'saves');
     }
     this.render();
@@ -463,6 +487,7 @@ export class GameMenu {
     // (The page is rebuilt whole: put the keyboard's focus back on what had it.)
     const had = document.activeElement instanceof HTMLElement && this.page.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     this.page.innerHTML = this.pageHtml(this.current);
+    describeControls(this.page);
     if (had) this.page.querySelector<HTMLElement>(had)?.focus({ preventScroll: true });
   }
 
@@ -593,6 +618,7 @@ export class GameMenu {
               `<div class="mn-hint">Starts ${START_LABEL[m.setup.start!]}${m.group === 'manual' ? ', you at the controls' : ''}.</div>`
             : (m.setup.pad !== undefined ? `<div class="mn-pads"><div class="mn-label">Launch pad</div><div class="mn-fixed">Pad ${m.setup.pad + 1}, as the real flight</div></div>` : this.padPicker()) +
               `<button class="mn-go" data-act="launch">Go to the pad <b>›</b></button>` +
+              (m.id === 'ascent' ? '<button class="mn-go mn-go2" data-act="guided">With prompts</button>' : '') +
               `<div class="mn-hint">Then ${kbd('launch')} starts the countdown.</div>`;
         return (
           (page === 'missions'
@@ -641,6 +667,10 @@ export class GameMenu {
           `<div class="mn-row"><span>Display size</span><div class="mn-seg">` +
           ([[1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']] as const).map(([u, n]) => `<button data-ui="${u}"${settings.uiScale === u ? ' class="on"' : ''}>${n}</button>`).join('') +
           `</div></div>` +
+          `<div class="mn-row"><span>Motion</span><div class="mn-seg">` +
+          ([['system', 'As system'], ['reduced', 'Reduced'], ['full', 'Full']] as const).map(([m, n]) => `<button data-motion="${m}"${settings.motion === m ? ' class="on"' : ''}>${n}</button>`).join('') +
+          `</div></div>` +
+          `<div class="mn-note">Reduced: no camera shake, no sliding menus or turning backdrop, and lightning without the flash.</div>` +
           `<div class="mn-row"><span>Camera speed</span><span class="mn-slide"><input type="range" name="camera" min="25" max="300" step="5" value="${Math.round(settings.cameraSpeed * 100)}" /><output>${Math.round(settings.cameraSpeed * 100)}%</output></span></div>` +
           `<div class="mn-row"><span>Ship serial</span><input name="serial" maxlength="6" value="${settings.shipSerial.replace(/[^A-Za-z0-9 -]/g, '')}" spellcheck="false" /></div>` +
           `</div>`
@@ -690,7 +720,7 @@ export class GameMenu {
 
 /** A selector for a page's button or card, by what it does (to find it again in a rebuilt page). */
 function focusKey(el: HTMLElement): string | null {
-  for (const k of ['mission', 'weather', 'res', 'pad', 'act', 'ui', 'detail', 'rebind', 'keyreset', 'load', 'del', 'over'] as const) {
+  for (const k of ['mission', 'weather', 'res', 'pad', 'act', 'ui', 'detail', 'motion', 'rebind', 'keyreset', 'load', 'del', 'over'] as const) {
     if (el.dataset[k] !== undefined) return `[data-${k}="${el.dataset[k]}"]`;
   }
   return el instanceof HTMLInputElement && el.name ? `input[name="${el.name}"]` : null;

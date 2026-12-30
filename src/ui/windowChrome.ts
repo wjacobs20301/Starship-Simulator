@@ -34,8 +34,8 @@ export function installWindowChrome(deps: WindowChromeDeps): void {
     const corner = document.createElement('div');
     corner.id = 'corner';
     corner.innerHTML =
-      '<button data-act="pause" title="Pause menu (Esc)"><svg viewBox="0 0 16 16"><rect x="4" y="3" width="2.6" height="10"/><rect x="9.4" y="3" width="2.6" height="10"/></svg></button>' +
-      '<button data-act="fs" data-tip="Full screen ({key:fullscreen})"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>';
+      '<button data-act="pause" title="Pause menu (Esc)" aria-label="Pause menu"><svg viewBox="0 0 16 16"><rect x="4" y="3" width="2.6" height="10"/><rect x="9.4" y="3" width="2.6" height="10"/></svg></button>' +
+      '<button data-act="fs" data-tip="Full screen ({key:fullscreen})" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>';
     // (The tooltip names the key as the player has it now.)
     const fs = corner.querySelector<HTMLElement>('[data-act="fs"]')!;
     const tip = (): void => { fs.title = withKeyNames(fs.dataset.tip!); };
@@ -84,6 +84,8 @@ export function installWindowChrome(deps: WindowChromeDeps): void {
     if (document.querySelector('#gl-lost')) return;
     const box = document.createElement('div');
     box.id = 'gl-lost';
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-label', 'Graphics were reset');
     box.innerHTML =
       '<div class="gl-card"><div class="gl-title">Graphics were reset</div>' +
       '<p>The browser took the graphics card away from this page (a driver restart, or too many 3D tabs open). The flight can’t be drawn any more, but it has been kept: reload the page and choose Continue.</p>' +

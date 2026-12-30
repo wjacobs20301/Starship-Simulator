@@ -271,7 +271,41 @@
       .rs-obj { text-align: left; margin: 14px 0 8px; font-size: 13px; }
       .rs-lines { text-align: left; font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 8px; }
       .rs-line { display: flex; justify-content: space-between; line-height: 1.8; color: var(--muted); letter-spacing: .04em; }
-      .rs-line b { color: #fff; font-variant-numeric: tabular-nums; }
+      .rs-line b { white-space: nowrap; padding-left: 10px; color: #fff; font-variant-numeric: tabular-nums; }
+      .rs-line b small { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.45); }
+      /* With the debrief of a landing beside it (ui/debrief.ts). */
+      .rs-card { max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }
+      .rs-card.wide { width: min(1060px, calc(100vw - 32px)); }
+      .wide .rs-cols { display: grid; grid-template-columns: 310px 1fr; gap: 26px; align-items: start; }
+      .db { text-align: left; border-left: 1px solid var(--line); padding-left: 24px; min-width: 0; }
+      .db-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .db-title { font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+      .db-range { display: flex; }
+      .db-range button { font: 600 10.5px var(--font); letter-spacing: .12em; text-transform: uppercase; padding: 5px 10px; color: var(--muted); background: none; border: 1px solid var(--line-strong); cursor: pointer; }
+      .db-range button + button { border-left: none; }
+      .db-range button[aria-pressed="true"] { background: rgba(255,255,255,0.14); color: #fff; }
+      .db-key { display: flex; gap: 18px; margin: 8px 0 4px; font-size: 12px; color: var(--muted); }
+      .db-key i { display: inline-block; width: 18px; height: 2px; margin-right: 7px; vertical-align: middle; border-radius: 1px; }
+      .db-plots { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+      .db-plots svg { display: block; width: 100%; height: 250px; touch-action: none; }
+      .db-plots text { font: 500 11px var(--font); fill: var(--muted); }
+      .db-plots .name { fill: var(--text); font-weight: 600; }
+      .db-plots .note { fill: var(--text); font-weight: 600; font-size: 12px; paint-order: stroke; stroke: #0b0e13; stroke-width: 4px; stroke-linejoin: round; }
+      .db-plots .grid { stroke: rgba(255,255,255,0.1); stroke-width: 1; }
+      .db-plots .cross { stroke: rgba(255,255,255,0.55); stroke-width: 1; }
+      .db-plots .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+      .db-plots .dot { stroke: #0b0e13; stroke-width: 2; }
+      .db-read { min-height: 34px; margin-top: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.45; }
+      .db-read b { color: var(--text); }
+      .db-advice { margin: 8px 0 0; padding: 8px 0 0 16px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+      .db-advice li + li { margin-top: 4px; }
+      .db details { margin-top: 8px; font-size: 12px; color: var(--muted); }
+      .db summary { cursor: pointer; }
+      .db table { width: 100%; margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      .db th, .db td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--line); font-weight: 500; }
+      .db th:first-child, .db td:first-child { text-align: left; }
+      @media (max-width: 900px) { .wide .rs-cols { grid-template-columns: 1fr; } .db { border-left: none; padding-left: 0; } }
+      @media (max-width: 560px) { .db-plots { grid-template-columns: 1fr; } }
       .rs-buttons { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
       .rs-buttons button { padding: 8px 16px; }
       .rs-buttons button:first-child { background: #fff; color: #000; border-color: #fff; }
@@ -601,6 +635,26 @@
       #scenery-notice button { font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: #fff; cursor: pointer; padding: 6px 10px;
         background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.26); border-radius: 2px; }
       #scenery-notice button:hover { background: rgba(255,255,255,0.18); }
+      /* For screen readers only (ui/a11y.ts). */
+      .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      /* Less movement (ui/a11y.ts): everything where it's going at once. */
+      body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+        animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
+      /* The guided first flight's prompts (ui/guidePanel.ts), and the button they ask for. */
+      #guide { position: fixed; left: 50%; top: 104px; z-index: 5; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 16px 14px;
+        background: rgba(10, 12, 16, 0.84); border-top: 2px solid #fff; border-radius: 2px; color: #fff; zoom: var(--ui-scale, 1); }
+      #guide.hidden, body.menu-open #guide, body.photo #guide { display: none; }
+      #guide.warn { border-top-color: var(--warn); }
+      .gd-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+      .gd-head button { font: 500 11px var(--font); color: var(--muted); background: none; border: none; padding: 4px 0 4px 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+      .gd-head button:hover { color: #fff; }
+      #guide > b { display: block; margin-top: 2px; font-size: 19px; font-weight: 600; }
+      #guide.warn > b { color: var(--warn); }
+      #guide p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
+      .gd-bar { margin-top: 10px; height: 2px; background: rgba(255,255,255,0.15); }
+      .gd-bar i { display: block; height: 100%; background: #fff; transition: width .4s var(--ease); }
+      body[data-guide="prograde"] .wc-sas button[data-sas="prograde"], body[data-guide="stability"] .wc-sas button[data-sas="stability"] { outline: 2px solid var(--warn); outline-offset: 2px; }
+      .mn-go2 { margin-left: 10px; color: #fff; background: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); }
       /* A title over the picture (the auto camera's, on a rollout): a heading, a rule, a line under it. */
       #title-card { position: fixed; left: 7vw; bottom: 30vh; z-index: 40; opacity: 0; transform: translateX(-14px); pointer-events: none; color: #fff;
         text-shadow: 0 2px 22px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6); transition: opacity 1.4s var(--ease), transform 1.8s var(--ease); zoom: var(--ui-scale, 1); }
@@ -611,7 +665,7 @@
       body.photo #title-card { visibility: hidden; }
       .gp-focus { outline: 1px solid rgba(255, 255, 255, 0.85) !important; outline-offset: 2px; }
       /* Keyboard focus in the menus and panels (Tab, the arrows). */
-      #menu button:focus-visible, #menu .mn-card:focus-visible, #results button:focus-visible, #maneuver button:focus-visible, #return button:focus-visible {
+      #menu button:focus-visible, #menu .mn-card:focus-visible, #results button:focus-visible, #maneuver button:focus-visible, #return button:focus-visible, #corner button:focus-visible, #scenery-notice button:focus-visible, #guide button:focus-visible, .wc-sas button:focus-visible, .cp-go:focus-visible {
         outline: 1px solid rgba(255, 255, 255, 0.85); outline-offset: 2px; }
       .mn-nav button.arm { color: var(--warn); padding-left: 28px; }
       .mn-nav button.mn-continue { color: #fff; margin-bottom: 14px; text-align: left; }
@@ -655,8 +709,8 @@
     </style>
   </head>
   <body>
-    <canvas id="view"></canvas>
-    <div id="loading"><div class="ld-name">STARSHIP</div><div class="ld-bar"><i></i></div><div class="ld-text">Loading models</div></div>
+    <canvas id="view" role="img" aria-label="The flight, in 3D"></canvas>
+    <div id="loading" role="status"><div class="ld-name">STARSHIP</div><div class="ld-bar" aria-hidden="true"><i></i></div><div class="ld-text">Loading models</div></div>
     <div id="hud-left">
     <div id="top-left" class="hud"><b id="site">STARSHIP V3 · STARBASE PAD 1</b><br /><span id="status"></span></div>
     <div id="help" class="hud hidden">
@@ -690,7 +744,7 @@
     </div>
     </div>
     <div id="log" class="hud hidden"></div>
-    <canvas id="plot"></canvas>
+    <canvas id="plot" role="img" aria-label="Altitude and speed over time"></canvas>
     <div id="top-center" class="hud"><div id="phase"></div><div id="orbit"></div></div>
     <div id="console"></div>
     <script type="module" src="/src/boot.ts"></script>

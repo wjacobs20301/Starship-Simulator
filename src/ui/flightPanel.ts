@@ -8,6 +8,7 @@ import { ENGINE_SETS, type SasMode, activeStageId } from '../sim/pilot';
 import type { Snapshot, VehicleSnapshot } from '../sim/simulation';
 import { type MissionTarget, distanceKm } from '../game/missions';
 import type { StageId } from '../sim/vehicle';
+import type { Announcer } from './a11y';
 import { Navball } from './navball';
 import { Gauge, type Webcast } from './webcast';
 import { kbd } from './keyLabels';
@@ -39,6 +40,7 @@ export class FlightPanel {
     private webcast: Webcast,
     alertsParent: HTMLElement,
     onSas: (mode: SasMode) => void,
+    private announcer?: Announcer,
   ) {
     // Throttle ring | navball | SAS modes, in the webcast's centre; the numbers under the flown
     // vehicle's block.
@@ -51,10 +53,14 @@ export class FlightPanel {
       const el = document.createElement('button');
       el.textContent = b.label;
       el.title = `SAS: ${b.title}`;
+      el.dataset.sas = b.mode;
+      el.setAttribute('aria-label', `SAS: ${b.title}`);
       el.addEventListener('click', () => onSas(b.mode));
       sas.appendChild(el);
       this.buttons.set(b.mode, el);
     }
+    sas.setAttribute('role', 'group');
+    sas.setAttribute('aria-label', 'SAS mode');
     cockpit.appendChild(sas);
     this.readout = document.createElement('div');
     this.readout.className = 'wc-readout';
@@ -85,7 +91,11 @@ export class FlightPanel {
       else this.readout.remove();
       this.flownStage = stage;
     }
-    for (const [mode, el] of this.buttons) el.classList.toggle('on', piloting && p.sas === mode);
+    for (const [mode, el] of this.buttons) {
+      const on = piloting && p.sas === mode;
+      el.classList.toggle('on', on);
+      if (el.getAttribute('aria-pressed') !== String(on)) el.setAttribute('aria-pressed', String(on));
+    }
     this.webcast.cockpit.classList.toggle('sas-off', piloting && p.sas === 'off');
     this.setAlerts(v ? { health: healthLine(v), catch: flying ? catchLine(s) : '', target: targetLine(s, v, target, flying) } : {});
     if (!v || !stage) return;
@@ -136,6 +146,8 @@ export class FlightPanel {
         el.dataset.k = k;
         if (prev) prev.after(el);
         else this.alerts.prepend(el);
+        // (Said when it comes up, not at every change of its numbers.)
+        this.announcer?.say(html);
       }
       if (el.innerHTML !== html) el.innerHTML = html;
       prev = el;

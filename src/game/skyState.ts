@@ -31,6 +31,7 @@ import { type FlightView, workerCaughtUp } from './flightView';
 import type { MenuBackdrop } from './menuBackdrop';
 import type { MissionDef } from './missions';
 import type { FlightSave } from './savedFlight';
+import { reducedMotion } from '../ui/a11y';
 
 export const EARTH_CENTER_WORLD = ecefToWorld([0, 0, 0]);
 export const EARTH_AXIS_WORLD = new THREE.Vector3(...ecefToWorld([0, 0, 1e6])).sub(new THREE.Vector3(...EARTH_CENTER_WORLD)).normalize();
@@ -233,7 +234,7 @@ export function createSkyState(deps: SkyStateDeps): SkyState {
   }
 
   function skyStep(cam: V3, camR: number, camAlt: number, simTime: number, frameDt: number, wx: LocalWeather, heard: Heard, now: number): void {
-    fx.shake(world.camera, flight.paused || rig.map ? -Infinity : heard.level, now / 1000);
+    fx.shake(world.camera, flight.paused || rig.map || reducedMotion() ? -Infinity : heard.level, now / 1000);
     earthCenterRel.set(EARTH_CENTER_WORLD[0] - cam[0], EARTH_CENTER_WORLD[1] - cam[1], EARTH_CENTER_WORLD[2] - cam[2]);
     world.updateSky(camAlt, camUp, earthCenterRel, camR - camAlt);
     // Weather: the clouds (drawn by the atmosphere pass), overcast dimming the sun, rain.
@@ -251,7 +252,7 @@ export function createSkyState(deps: SkyStateDeps): SkyState {
       u.set(f.pos.x + EARTH_AXIS_WORLD.x * ax, f.pos.y + EARTH_AXIS_WORLD.y * ax, f.pos.z + EARTH_AXIS_WORLD.z * ax, rig.map ? 0 : f.level);
       // (And on the ground and everything near, as far as the flash's light reaches: a few km.)
       const fd = f.level > 0 ? f.pos.distanceTo(camFromCentre) : Infinity;
-      world.setFlash(rig.map ? 0 : f.level / (1 + (fd / 4000) ** 2));
+      world.setFlash(rig.map || reducedMotion() ? 0 : f.level / (1 + (fd / 4000) ** 2));
     }
     if (!flight.paused) rainClock += frameDt;
     rain.update(rig.map ? 0 : wx.rain, cam, camUp, rainClock, wx.sun * Math.min(1, Math.max(0.05, (world.sunDir.dot(camUp) + 0.1) / 0.35)));

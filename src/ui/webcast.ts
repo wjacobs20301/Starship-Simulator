@@ -43,6 +43,7 @@ export class Gauge {
   ) {
     this.el = document.createElement('div');
     this.el.className = 'wc-gauge';
+    this.el.setAttribute('aria-hidden', 'true');
     const svg = svgEl('svg', { viewBox: '0 0 100 100' });
     const r = 42;
     // From 135 deg round to 405 deg (open at the bottom).
@@ -249,6 +250,7 @@ class Timeline {
   constructor(private onCaption: (text: string) => void) {
     this.el = document.createElement('div');
     this.el.className = 'wc-timeline';
+    this.el.setAttribute('aria-hidden', 'true');
     // (Room above the arc for the rows of labels: the timeline's box clips what spills out.)
     this.svg = svgEl('svg', { viewBox: `0 ${-LABEL_ROOM} ${ARC_W} ${ARC_H + LABEL_ROOM}` });
     const path = (x0: number, x1: number) => {

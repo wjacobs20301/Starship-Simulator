@@ -10,6 +10,7 @@ import { MOUNTS } from '../sim/padCollision';
 import type { GameMenu } from '../ui/gameMenu';
 import type { ToWorker } from '../worker/protocol';
 import { MENU_SCENES, SCENE_SECONDS } from './menuScenes';
+import { reducedMotion } from '../ui/a11y';
 
 export interface MenuBackdropDeps {
   menu: Pick<GameMenu, 'kind' | 'setCaption'>;
@@ -211,7 +212,7 @@ export function createMenuBackdrop(deps: MenuBackdropDeps): MenuBackdrop {
     },
     tick: (frameDt, now) => {
       // Main menu: the view turns slowly round the pad behind it.
-      if (menu.kind === 'main' && !rig.map && rig.mode === 'orbit') rig.azimuth += frameDt * 0.035;
+      if (menu.kind === 'main' && !rig.map && rig.mode === 'orbit' && !reducedMotion()) rig.azimuth += frameDt * 0.035;
       if (menu.kind === 'main' && padView === null && (sceneTime += frameDt) > (MENU_SCENES[sceneIndex]?.seconds ?? SCENE_SECONDS)) changeScene();
       if (menu.kind === 'main' && padView !== null && !padAim.sent && now - padAim.start > PAD_GLIDE_MS * 0.45) {
         padAim.sent = true;

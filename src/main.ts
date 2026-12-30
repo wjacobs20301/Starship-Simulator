@@ -74,12 +74,18 @@ import { EARTH_CENTER_WORLD, createSkyState } from './game/skyState';
 import { createMissionFlow } from './game/missionFlow';
 import { createPreparing } from './ui/preparing';
 import SimWorker from './worker/sim.worker.ts?worker';
+import { Announcer, installReducedMotion } from './ui/a11y';
+import { FirstFlight } from './game/firstFlight';
+import { GuidePanel } from './ui/guidePanel';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const origin = new FloatingOrigin();
 const world = createWorld(canvas, origin);
 const rig = new CameraRig(canvas);
-const hud = new Hud();
+installReducedMotion();
+/** What happens in the flight, said to a screen reader (ui/a11y.ts). */
+const announcer = new Announcer(document.body);
+const hud = new Hud(announcer);
 const shieldPanel = new ShieldPanel(document.body);
 const plot = new TelemetryPlot(document.querySelector<HTMLCanvasElement>('#plot')!);
 
@@ -285,6 +291,7 @@ worker.onmessage = (ev: MessageEvent<WorkerMessage>) => {
   views.noteEvents(curr.snap.events);
   flightSound.eventSounds(curr.snap);
   missionFlow.followMission(curr.snap);
+  if (firstFlight.active && workerReady()) guidePanel.update(curr.snap);
   if (ev.data.trajectories) {
     trajectories.clear();
     for (const t of ev.data.trajectories) trajectories.set(t.id, t);
@@ -316,8 +323,12 @@ const missionUi = new MissionUi(document.body, {
     resetFlight();
   },
   menu: () => openMainMenu(),
-});
+}, announcer);
 hud.setMission(tracker.mission.title, tracker.mission.id);
+
+// The guided first flight (game/firstFlight.ts): prompts over the Hand-Flown Ascent.
+const firstFlight = new FirstFlight();
+const guidePanel = new GuidePanel(document.body, firstFlight, announcer, () => updateSettings({ guided: true }));
 
 // --- Main menu and pause menu ------------------------------------------------------------
 
@@ -335,6 +346,14 @@ const menu = new GameMenu(
       // (A real flight's own pad, if it has one.)
       setLaunchPad(missionById(id).setup.pad ?? pad);
       resetFlight();
+    },
+    guided: (pad) => {
+      menuAudio.go();
+      missionUi.select('ascent');
+      menu.close();
+      setLaunchPad(pad);
+      resetFlight();
+      firstFlight.start();
     },
     freeRoam: (pad) => {
       menuAudio.go();
@@ -357,7 +376,10 @@ const menu = new GameMenu(
     mainMenu: () => openMainMenu(),
     nextScene: () => backdrop.changeScene(),
     saves: () => saves.list().map((e) => ({ ...e, clock: formatClock(e.missionTime), when: formatSavedAt(e.savedAt) })),
-    continueFlight: (id) => saves.continueFlight(id),
+    continueFlight: (id) => {
+      guidePanel.end();
+      saves.continueFlight(id);
+    },
     deleteSave: (id) => saves.delete(id),
     canSave: () => (replay.active ? 'Not during a replay.' : !inFlight() ? 'Nothing to save before liftoff.' : !workerReady() ? 'Not yet: the flight is still loading.' : null),
     saveFlight: (name, replace) => {
@@ -398,6 +420,7 @@ const views = createViewModes({
 });
 
 function openMainMenu(page?: 'saves'): void {
+  guidePanel.end();
   // (The flight as it is now, kept: "Continue" in the menu takes it up again.)
   saves.askSave();
   if (menuPaused) send({ type: 'pause', value: false });
@@ -611,7 +634,7 @@ const missionFlow = createMissionFlow({ tracker, missionUi, menu, pilotCtl, send
 const flightPanel = new FlightPanel(hud.webcast, document.querySelector('#console')!, (mode) => {
   if (!pilotCtl.cmd.manual) pilotCtl.set({ manual: true, ...pilotCtl.takeOver() });
   pilotCtl.set({ sas: mode });
-});
+}, announcer);
 
 const actions: InputActions = {
   spaceBar: () => {
