@@ -23,7 +23,7 @@ describe('launch from Pad 2', () => {
   beforeAll(() => {
     sim.launch();
     while ((sim.mission.missionTime ?? -99) < 480 && sim.find('booster')?.status !== 'caught') sim.step();
-  }, 60_000);
+  }, 300_000);
 
   it("is caught on Pad 2's chopsticks", () => {
     const b = sim.find('booster')!;

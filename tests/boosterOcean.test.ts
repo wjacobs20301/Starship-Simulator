@@ -12,7 +12,7 @@ describe('booster ocean splashdown', () => {
   beforeAll(() => {
     sim.launch();
     while ((sim.mission.missionTime ?? -99) < 520 && !['landed', 'destroyed'].includes(sim.find('booster')?.status ?? '')) sim.step();
-  }, 60_000);
+  }, 300_000);
 
   it('lands softly on the water at the target', () => {
     const b = sim.find('booster')!;

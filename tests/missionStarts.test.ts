@@ -25,7 +25,7 @@ describe('mission start points', () => {
     expect(b.telemetry.altitude).toBeGreaterThan(8e3);
     expect(b.telemetry.altitude).toBeLessThan(30e3);
     expect(b.telemetry.verticalSpeed).toBeLessThan(0);
-  }, 30_000);
+  }, 300_000);
 
   it('the ship at the edge of the atmosphere, coming down', () => {
     const { snap, ms } = at('entry');
@@ -35,8 +35,8 @@ describe('mission start points', () => {
     expect(s.telemetry.altitude).toBeLessThan(120e3);
     expect(s.telemetry.speed).toBeGreaterThan(6500);
     expect(ms).toBeLessThan(15000); // (typically ~2.5 s; generous for a busy machine)
-  }, 30_000);
-  it('handed back to the autopilot high in the entry, it flies the entry down to the target', { timeout: 180_000 }, () => {
+  }, 300_000);
+  it('handed back to the autopilot high in the entry, it flies the entry down to the target', { timeout: 300_000 }, () => {
     // (It used to take the nose-high entry attitude for "upright" and light up for a landing burn
     // at 114 km, flying off into a high orbit.)
     const { sim } = at('entry');

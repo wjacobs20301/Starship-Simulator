@@ -56,7 +56,7 @@ describe('manual flight (fly-by-wire + SAS)', () => {
     expect(sim.events.some((e) => /^Staging: booster MECO/.test(e.text))).toBe(true);
   });
 
-  it('in space the flaps stay put: rolling and pitching in orbit is the RCS, not the flaps', { timeout: 60_000 }, () => {
+  it('in space the flaps stay put: rolling and pitching in orbit is the RCS, not the flaps', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     while (sim.mission.phase !== 'coast') sim.step();

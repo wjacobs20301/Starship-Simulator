@@ -14,7 +14,7 @@ function runUntil(sim: Simulation, done: () => boolean, guard = 3e6) {
 }
 
 describe('engine failures', () => {
-  it('a landing-burn engine that will not light: the booster balances the rest and is still caught', { timeout: 120_000 }, () => {
+  it('a landing-burn engine that will not light: the booster balances the rest and is still caught', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.configure({ faults: [{ vehicle: 'booster', stage: 'booster', ring: 1, n: 2, noRelightAfter: 300 }] });
     sim.reset();
@@ -24,7 +24,7 @@ describe('engine failures', () => {
     expect(sim.find('booster')!.status).toBe('caught');
   });
 
-  it('an RVac that will not relight in orbit: the sea-level engines join the burn and steer it', { timeout: 120_000 }, () => {
+  it('an RVac that will not relight in orbit: the sea-level engines join the burn and steer it', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launchPad = 1;
     sim.configure({ parkingAlt: 275e3, faults: [{ vehicle: 'ship', stage: 'ship', ring: 1, n: 2, noRelightAfter: 600 }] });

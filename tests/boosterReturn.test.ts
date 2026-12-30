@@ -15,7 +15,7 @@ describe('booster return and catch', () => {
   beforeAll(() => {
     sim.launch();
     while ((sim.mission.missionTime ?? -99) < 480 && sim.find('booster')?.status !== 'caught') sim.step();
-  }, 60_000);
+  }, 300_000);
 
   it('flies the return sequence in order', () => {
     const order = [/^Boostback burn startup/, /^Boostback burn shutdown/, /^Grid fins/, /^Landing burn startup/, /^Inner ring shutdown/, /^Chopsticks closing/, /^Booster caught/];

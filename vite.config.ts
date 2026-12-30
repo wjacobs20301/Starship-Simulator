@@ -59,5 +59,7 @@ export default defineConfig({
   plugins: [copyPublicExceptTiles()],
   worker: { format: 'es' },
   // (The flight tests are heavy: all at once on every core, the slowest can run out of time.)
-  test: { include: ['tests/**/*.test.ts'], maxWorkers: 4 },
+  // (Time limits are there to stop a flight that never ends, not to time one: a CI machine can be
+  // half as fast as the one before it. The long flights set their own, 5 minutes or more.)
+  test: { include: ['tests/**/*.test.ts'], maxWorkers: 4, testTimeout: 60_000, hookTimeout: 60_000 },
 });

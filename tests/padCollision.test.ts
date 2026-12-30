@@ -21,7 +21,7 @@ describe('tower and chopstick collisions', () => {
     expect(armContact(0, 'R', settled, hull, 0)).not.toBeNull();
   });
 
-  it('the nominal catch never touches an arm and the arms stop on the hull', { timeout: 120_000 }, () => {
+  it('the nominal catch never touches an arm and the arms stop on the hull', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     while ((sim.mission.missionTime ?? -99) < 480 && sim.find('booster')?.status !== 'caught') sim.step();
@@ -84,7 +84,7 @@ describe('tower and chopstick collisions', () => {
       };
     });
 
-  it('ramming an arm wrecks both the booster and the arm', { timeout: 120_000 }, () => {
+  it('ramming an arm wrecks both the booster and the arm', { timeout: 300_000 }, () => {
     const { sim, b } = intoArm(8);
     expect(b.status).toBe('destroyed');
     expect(sim.events.some((e) => /hit the Pad 1 chopsticks/.test(e.text))).toBe(true);
@@ -96,7 +96,7 @@ describe('tower and chopstick collisions', () => {
     expect(sim.towers[0].angle).toBe(a);
   });
 
-  it('a gentle knock pushes the booster away and damages it', { timeout: 120_000 }, () => {
+  it('a gentle knock pushes the booster away and damages it', { timeout: 300_000 }, () => {
     // (The arms are closing as it comes, and this far out from the hinge the arm draws away
     // from it at nearly 2 m/s: it meets the arm at a little over that.)
     const { sim, b } = intoArm(3);
@@ -107,7 +107,7 @@ describe('tower and chopstick collisions', () => {
     expect(sim.towers[0].broken.L || sim.towers[0].broken.R).toBe(false);
   });
 
-  it('flying into the tower wrecks the tower', { timeout: 120_000 }, () => {
+  it('flying into the tower wrecks the tower', { timeout: 300_000 }, () => {
     // East face of Pad 1's tower lattice is at e = -25.4: start just clear of it, moving west.
     // (Its base 30 m up: its top, 71 m higher, passes well under the arms' hinge posts, which hang
     // from the carriage at this corner of the tower down to 113 m with the carriage at the catch
@@ -120,7 +120,7 @@ describe('tower and chopstick collisions', () => {
 });
 
 describe('a caught booster hangs on the arms, not on nothing', () => {
-  it('stays up while the arms grip it; falls when they open', { timeout: 120_000 }, () => {
+  it('stays up while the arms grip it; falls when they open', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     while (sim.find('booster')?.status !== 'caught') {
@@ -338,7 +338,7 @@ describe('a ship held on the arms', () => {
     }
   });
 
-  it('stays held, swung all the way to either side with the arms stopped', { timeout: 120_000 }, () => {
+  it('stays held, swung all the way to either side with the arms stopped', { timeout: 300_000 }, () => {
     for (const dir of [1, -1] as const) {
       const { sim, arms, run, ship } = lifted(6);
       sim.commandArms(0, null, null, dir);
@@ -356,7 +356,7 @@ describe('a ship held on the arms', () => {
     }
   });
 
-  it('let go a few metres over the booster, it comes down on it and both are lost: not through it and the ground', { timeout: 120_000 }, () => {
+  it('let go a few metres over the booster, it comes down on it and both are lost: not through it and the ground', { timeout: 300_000 }, () => {
     const { sim, ship, booster } = lifted(3);
     sim.commandArms(0, null, 1);
     let lowest = Infinity;
@@ -371,7 +371,7 @@ describe('a ship held on the arms', () => {
     expect(lowest).toBeGreaterThan(PAD.mountHeight + STARSHIP_V3.xBase);
   });
 
-  it('is stood on its transport stand beside the mount, picked up again and stacked back on the booster', { timeout: 120_000 }, () => {
+  it('is stood on its transport stand beside the mount, picked up again and stacked back on the booster', { timeout: 300_000 }, () => {
     const { sim, arms, run, ship, booster } = lifted(6);
     // Round to the side, down until it stands on the stand there (the carriage stops), let go.
     sim.commandArms(0, null, null, 1);
@@ -410,7 +410,7 @@ describe('a ship held on the arms', () => {
     expect(sim.events.some((ev) => /stacked on Super Heavy/.test(ev.text))).toBe(true);
   });
 
-  it('short of the stand, it is stood on the ground itself: the carriage goes low enough', { timeout: 120_000 }, () => {
+  it('short of the stand, it is stood on the ground itself: the carriage goes low enough', { timeout: 300_000 }, () => {
     const { sim, arms, run, ship } = lifted(6);
     arms.command({ slew: ARMS.maxSlewDeg - 22 });
     run(20);
@@ -425,7 +425,7 @@ describe('a ship held on the arms', () => {
     expect(ship.status).toBe('landed');
   });
 
-  it('the readout says how far the rails are from the lift points, and then what the arms hold', { timeout: 120_000 }, () => {
+  it('the readout says how far the rails are from the lift points, and then what the arms hold', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const arms = sim.towers[0];
     const run = (sec: number) => {
@@ -448,7 +448,7 @@ describe('a ship held on the arms', () => {
     expect(sim.snapshot().towers[1].lift ?? null).toBeNull();
   });
 
-  it("opening at the side stops short of the booster on the mount: the arm nearer it isn't swung back through it", { timeout: 120_000 }, () => {
+  it("opening at the side stops short of the booster on the mount: the arm nearer it isn't swung back through it", { timeout: 300_000 }, () => {
     const { sim, arms, run, ship, booster } = lifted(6);
     sim.commandArms(0, null, null, 1);
     run(30);
@@ -475,7 +475,7 @@ describe('a ship held on the arms', () => {
     expect(ship.status).toBe('caught');
   });
 
-  it('let go high up at the side of the mount before any launch, it meets the ground', { timeout: 120_000 }, () => {
+  it('let go high up at the side of the mount before any launch, it meets the ground', { timeout: 300_000 }, () => {
     const { sim, arms, ship } = lifted(6);
     sim.commandArms(0, null, null, 1);
     for (let i = 0; i < 30 * 100; i++) sim.step();

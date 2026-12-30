@@ -26,7 +26,7 @@ describe('ship reentry and splashdown', () => {
     }
     const aux = sim.aux.get('ship');
     if (aux) landedAt = { lat: (aux.geo.lat * 180) / Math.PI, lon: (aux.geo.lon * 180) / Math.PI };
-  }, 240_000); // (A whole flight: ~20 s alone, several times that with the full suite running in parallel.)
+  }, 300_000); // (A whole flight: ~20 s alone, several times that with the full suite running in parallel.)
 
   it('flies entry, belly-flop, flip and landing burn in order', () => {
     const order = [/^SECO/, /^Entry interface/, /^Peak heating/, /^(Subsonic: belly-flop|Belly-flop) at/, /^Landing flip/, /^Splashdown/];

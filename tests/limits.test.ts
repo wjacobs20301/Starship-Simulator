@@ -31,13 +31,13 @@ describe('breakup and heating limits', () => {
     return { sim, ship };
   };
 
-  it('entering nose-first burns through', { timeout: 120_000 }, () => {
+  it('entering nose-first burns through', { timeout: 300_000 }, () => {
     const { sim, ship } = entry('prograde');
     expect(ship.status).toBe('destroyed');
     expect(sim.events.some((e) => /burn-through/.test(e.text))).toBe(true);
   });
 
-  it('entry SAS (belly-first) brings the ship through the plasma', { timeout: 120_000 }, () => {
+  it('entry SAS (belly-first) brings the ship through the plasma', { timeout: 300_000 }, () => {
     const { sim, ship } = entry('entry');
     expect(ship.status).toBe('flight');
     expect(sim.health.get('ship')!.heat).toBeLessThan(0.2);
@@ -45,7 +45,7 @@ describe('breakup and heating limits', () => {
 });
 
 describe('manual booster catch', () => {
-  it('the tower catches a booster the player lowers onto the arms', { timeout: 120_000 }, () => {
+  it('the tower catches a booster the player lowers onto the arms', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     const booster = () => sim.find('booster');
@@ -77,7 +77,7 @@ describe('manual booster catch', () => {
     expect(sim.events.some((e) => /Booster caught/.test(e.text))).toBe(true);
   });
 
-  it('arms that close on a booster already down past their rails do not catch it', { timeout: 120_000 }, () => {
+  it('arms that close on a booster already down past their rails do not catch it', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     const br = () => sim.mission.boosterReturn;

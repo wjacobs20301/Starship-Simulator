@@ -11,7 +11,7 @@ describe('nominal ascent', () => {
   beforeAll(() => {
     sim.launch();
     while ((sim.mission.missionTime ?? -99) < 560) sim.step();
-  }, 60_000);
+  }, 300_000);
 
   it('lifts off at T-0 with a realistic thrust-to-weight', () => {
     const e = at(/^Liftoff/)!;

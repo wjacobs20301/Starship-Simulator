@@ -34,7 +34,7 @@ describe('menu scenes', () => {
     expect(ship.health.heat).toBeLessThan(0.05);
   });
 
-  it('the ship-catch backdrop flips, burns and ends with the ship on Pad 1\'s arms', { timeout: 60_000 }, () => {
+  it('the ship-catch backdrop flips, burns and ends with the ship on Pad 1\'s arms', { timeout: 300_000 }, () => {
     const sim = run('shipCatch', 75);
     const ship = sim.find('ship')!;
     expect(ship.status).toBe('caught');
@@ -46,7 +46,7 @@ describe('menu scenes', () => {
     const sim = run('boosterCatch', 40);
     expect(sim.find('booster')!.status).toBe('caught');
     expect(sim.find('ship')).toBeUndefined();
-  }, 30_000);
+  }, 300_000);
 
   it('stack on the pad and the liftoff', () => {
     expect(run('pad', 5).find('stack')!.status).toBe('held');

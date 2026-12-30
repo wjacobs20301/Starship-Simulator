@@ -33,7 +33,7 @@ describe('trajectory prediction', () => {
     const ship = sim.find('ship')!;
     const geo = ecefToGeodetic(eciToEcef(ship.r, sim.t));
     splash = { lat: (geo.lat * 180) / Math.PI, lon: (geo.lon * 180) / Math.PI, t: sim.t - predAt };
-  }, 120_000);
+  }, 300_000);
 
   it('sees a suborbital path with an apoapsis, an entry and an impact', () => {
     expect(pred).toBeDefined();

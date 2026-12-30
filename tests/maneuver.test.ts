@@ -5,7 +5,7 @@ import { Simulation } from '../src/sim/simulation';
 // Phase 4: plan a burn at apoapsis that turns the suborbital coast into an orbit, fly it with SAS
 // pointed at the node, then time-warp on rails around the orbit.
 describe('maneuver node and on-rails warp', () => {
-  it('circularises at apoapsis, then coasts on rails', { timeout: 120_000 }, () => {
+  it('circularises at apoapsis, then coasts on rails', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.launch();
     while (sim.mission.phase !== 'coast') sim.step();

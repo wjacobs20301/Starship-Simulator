@@ -71,7 +71,7 @@ describe('rollout: the ship comes from the Starfactory on its transport', () => 
   });
 
   for (const pad of [0, 1]) {
-    it(`Pad ${pad + 1}: the arms stack it by themselves, and the stack can launch; a hand on the arms stops them`, { timeout: 120_000 }, () => {
+    it(`Pad ${pad + 1}: the arms stack it by themselves, and the stack can launch; a hand on the arms stops them`, { timeout: 300_000 }, () => {
       const sim = new Simulation();
       sim.launchPad = pad;
       sim.reset();
@@ -140,7 +140,7 @@ describe('rollout: the ship comes from the Starfactory on its transport', () => 
   });
 
   for (const pad of [0, 1]) {
-    it(`Pad ${pad + 1}: it arrives on the stand, is lifted off it, stacked on the booster, and the stack can launch`, { timeout: 240_000 }, () => {
+    it(`Pad ${pad + 1}: it arrives on the stand, is lifted off it, stacked on the booster, and the stack can launch`, { timeout: 300_000 }, () => {
       const sim = new Simulation();
       sim.launchPad = pad;
       sim.reset();

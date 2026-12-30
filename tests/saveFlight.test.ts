@@ -221,7 +221,7 @@ const SAVED_FIELDS: Record<string, string> = {
 };
 
 describe('the save format', () => {
-  it(`is version ${SAVE_VERSION}: the fields saved are the ones this version was pinned with`, { timeout: 60_000 }, () => {
+  it(`is version ${SAVE_VERSION}: the fields saved are the ones this version was pinned with`, { timeout: 300_000 }, () => {
     // A flight with one of everything: both stages just separated, Starlinks aboard, and the
     // ship's two ways down (which a real flight only makes at engine cutoff).
     const sim = new Simulation();
@@ -271,7 +271,7 @@ describe('the save format', () => {
 describe('a flight saved and loaded flies on exactly as the original', () => {
   // (Two seconds alone; the default five were not always enough with every core busy on the
   // rest of the suite.)
-  it('on the pad before launch: the countdown, ignition and liftoff', { timeout: 30_000 }, () => {
+  it('on the pad before launch: the countdown, ignition and liftoff', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.configure({ parkingAlt: 275e3 });
     sim.reset();
@@ -288,7 +288,7 @@ describe('a flight saved and loaded flies on exactly as the original', () => {
     expect(copy.find('stack')!.status).toBe('flight');
   });
 
-  it('in the ascent at T+60 s, through max-Q, staging and an engine out; then after separation, with both stages flying, to the booster catch and SECO', { timeout: 240_000 }, () => {
+  it('in the ascent at T+60 s, through max-Q, staging and an engine out; then after separation, with both stages flying, to the booster catch and SECO', { timeout: 300_000 }, () => {
     // (Scripted faults: one that has happened by the second save, one still to come after it.)
     const sim = new Simulation();
     sim.configure({
@@ -333,7 +333,7 @@ describe('a flight saved and loaded flies on exactly as the original', () => {
     expect(sim.events.length).toBe(lines);
   });
 
-  it('in the coast with the player at the controls: a maneuver node, its burn, the tower arms moving, time warp on rails', { timeout: 120_000 }, () => {
+  it('in the coast with the player at the controls: a maneuver node, its burn, the tower arms moving, time warp on rails', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.scene('orbit');
     sim.pilot.set({ manual: true, target: 'ship', sas: 'prograde', throttle: 0, engines: 2 });
@@ -365,7 +365,7 @@ describe('a flight saved and loaded flies on exactly as the original', () => {
     expect(copy.towers.map((a) => a.moving)).toEqual([false, false]);
   });
 
-  it('a ship in its entry with tiles missing: the heat shield chars and burns through the same', { timeout: 240_000 }, () => {
+  it('a ship in its entry with tiles missing: the heat shield chars and burns through the same', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.configure({ tiles: { lost: [{ row: 10, col: 6, n: 28 }, { row: 3, col: 0, n: 20 }, { row: 14, col: 5, n: 2 }] } });
     sim.reset();
@@ -384,7 +384,7 @@ describe('a flight saved and loaded flies on exactly as the original', () => {
     expect(Math.max(...copy.shield.char)).toBeGreaterThan(1);
   });
 
-  it('a ship on its way down to the tower: the flip, the landing burn, the hover and the catch', { timeout: 120_000 }, () => {
+  it('a ship on its way down to the tower: the flip, the landing burn, the hover and the catch', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     sim.scene('shipCatch');
     for (let i = 0; i < 500; i++) sim.step();

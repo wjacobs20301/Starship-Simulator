@@ -1,13 +1,17 @@
-# On every push and pull request: the types, then the tests. (The flight tests are heavy, a few
-# minutes on four cores; the terrain and globe tiles aren't needed for them.)
+# On every push and pull request: the types and the production build, and the tests. (The flight
+# tests are heavy, so they're split over four machines; the terrain and globe tiles aren't needed
+# for them.) The server only deploys a commit this has passed for (deploy/deploy.sh asks GitHub for
+# this file's runs by its name: rename it there too).
 name: check
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +19,22 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+      # (The type check, then the build, as the server runs it.)
+      - run: npm run build
+  test:
+    name: test (${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # (One part failing doesn't hide what the others find.)
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.shard }}/4

@@ -27,21 +27,21 @@ function fly(seed: number, site: SiteWeather) {
 
 describe('booster return in the wind', () => {
   for (const [seed, site] of [[2, 'natural'], [3, 'rain'], [4, 'clear'], [5, 'rain']] as const) {
-    it(`seed ${seed} (${site}): flies through it and is caught`, { timeout: 120_000 }, () => {
+    it(`seed ${seed} (${site}): flies through it and is caught`, { timeout: 300_000 }, () => {
       const { sim, booster } = fly(seed, site);
       expect(sim.events.some((e) => /lost|structural/.test(e.text))).toBe(false);
       expect(booster?.status).toBe('caught');
     });
   }
 
-  it('over the wind limit at the tower: no catch, lands on the Gulf instead', { timeout: 120_000 }, () => {
+  it('over the wind limit at the tower: no catch, lands on the Gulf instead', { timeout: 300_000 }, () => {
     const { sim, booster, towerWind } = fly(9, 'natural');
     expect(towerWind).toBeGreaterThan(CATCH_WIND_LIMIT);
     expect(sim.events.some((e) => /^Catch no-go/.test(e.text))).toBe(true);
     expect(booster?.status).toBe('landed');
   });
 
-  it('over the limit lower down, or in strong winds aloft: no catch, lands on the Gulf instead', { timeout: 240_000 }, () => {
+  it('over the limit lower down, or in strong winds aloft: no catch, lands on the Gulf instead', { timeout: 300_000 }, () => {
     // (Seed 15, rain: just under the limit at the tower but over it higher up in the bottom
     // kilometres, a cold front's north wind.)
     const { sim, booster } = fly(15, 'rain');

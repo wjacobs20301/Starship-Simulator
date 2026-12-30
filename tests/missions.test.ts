@@ -4,7 +4,7 @@ import { throttleForThrust } from '../src/sim/engine';
 import { Simulation } from '../src/sim/simulation';
 
 describe('missions and scoring', () => {
-  it('the autopilot flies the Flight Test mission to a top grade', { timeout: 180_000 }, () => {
+  it('the autopilot flies the Flight Test mission to a top grade', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const tracker = new MissionTracker(missionById('ift'));
     sim.launch();
@@ -36,7 +36,7 @@ describe('missions and scoring', () => {
     expect(result!.total).toBeLessThan(100);
   });
 
-  it('Catch the Booster: the hand-over is flyable with TGT SAS and the throttle', { timeout: 120_000 }, () => {
+  it('Catch the Booster: the hand-over is flyable with TGT SAS and the throttle', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const def = missionById('catch');
     const tracker = new MissionTracker(def);
@@ -66,7 +66,7 @@ describe('missions and scoring', () => {
     expect(result!.total).toBeGreaterThan(700);
   });
 
-  it('Ship Landing: hold ENT through entry, flip and burn to a soft splashdown', { timeout: 180_000 }, () => {
+  it('Ship Landing: hold ENT through entry, flip and burn to a soft splashdown', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const tracker = new MissionTracker(missionById('landing'));
     // The mission starts at the edge of the atmosphere (the flight run ahead to there).
@@ -99,7 +99,7 @@ describe('missions and scoring', () => {
     expect(result!.total).toBeGreaterThan(500);
   });
 
-  it('Booster Splashdown: the autopilot puts Super Heavy on the Gulf marker', { timeout: 120_000 }, () => {
+  it('Booster Splashdown: the autopilot puts Super Heavy on the Gulf marker', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const def = missionById('boostersplash');
     sim.boosterOcean = BOOSTER_OCEAN_ENU;
@@ -115,7 +115,7 @@ describe('missions and scoring', () => {
     expect(tracker.record.boosterSplash!.km).toBeLessThan(1);
   });
 
-  it('Ship Catch: booster and ship both caught, the ship sent home at SECO', { timeout: 240_000 }, () => {
+  it('Ship Catch: booster and ship both caught, the ship sent home at SECO', { timeout: 300_000 }, () => {
     const sim = new Simulation();
     const def = missionById('shipcatch');
     const tracker = new MissionTracker(def);

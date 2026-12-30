@@ -45,17 +45,17 @@ describe('booster recovery after a player-flown ascent', () => {
     const r = fly(80, null);
     expectCaught(r);
     expect(r.events.some((e) => /^Venting excess propellant/.test(e))).toBe(true);
-  }, 60_000);
+  }, 300_000);
 
   it('staged at 45 km off a flatter climb', () => {
     expectCaught(fly(110, { pitch: 0.3, from: 20, to: 30 }));
-  }, 60_000);
+  }, 300_000);
 
   it('staged high off a steep climb: an entry burn keeps the fall inside the airframe\'s limits', () => {
     const r = fly(135, { pitch: 0, from: 0, to: 0 });
     expectCaught(r);
     expect(r.events.some((e) => /^Entry burn startup/.test(e))).toBe(true);
-  }, 60_000);
+  }, 300_000);
 
   it('one boostback burn puts the landing point within a kilometre; the fins and landing burn do the rest', () => {
     const r = fly(9999, null);
@@ -64,7 +64,7 @@ describe('booster recovery after a player-flown ascent', () => {
     // (No second burn before the landing burn: as on the real flights.)
     expect(r.events.some((e) => /^Course correction burn/.test(e))).toBe(false);
     expectCaught(r);
-  }, 60_000);
+  }, 300_000);
 });
 
 describe('landing burn planning', () => {
