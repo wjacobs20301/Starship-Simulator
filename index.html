@@ -596,8 +596,9 @@
       /* Scenery that wouldn't load (ui/sceneryNotice.ts). */
       #scenery-notice { position: fixed; left: 50%; top: 64px; z-index: 45; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
         padding: 8px 10px 8px 16px; background: rgba(10, 12, 16, 0.86); border: 1px solid var(--line); border-left: 2px solid var(--warn); font-size: 13px; zoom: var(--ui-scale, 1); }
+      body.menu-open #scenery-notice { top: 10px; }
       #scenery-notice.hidden, #scenery-notice [hidden] { display: none; }
-      #scenery-notice button { font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; color: #fff; cursor: pointer; padding: 6px 10px;
+      #scenery-notice button { font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: #fff; cursor: pointer; padding: 6px 10px;
         background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.26); border-radius: 2px; }
       #scenery-notice button:hover { background: rgba(255,255,255,0.18); }
       /* A title over the picture (the auto camera's, on a rollout): a heading, a rule, a line under it. */

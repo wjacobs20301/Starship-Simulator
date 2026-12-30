@@ -25,12 +25,20 @@ const LOD_STEPS = [
   { distance: 8000, error: 1.2 },
 ];
 
+/** The booster's fixed outer engines: each a copy of the one engine mesh (scripts/share-engines.ts). */
+const isFixedEngine = (o: THREE.Object3D) => /^Fixed_\d+$/.test(o.name);
+
 function buildDetailLevels(root: THREE.Object3D): void {
   const done = new Set<THREE.BufferGeometry>();
+  // (An engine's smaller parts too, where there's a whole ring of them.)
+  const many = new Set<THREE.BufferGeometry>();
+  root.traverse((o) => {
+    if (isFixedEngine(o)) o.traverse((c) => c instanceof THREE.Mesh && many.add(c.geometry));
+  });
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const g = o.geometry as THREE.BufferGeometry;
-    if (done.has(g) || !g.index || g.index.count < 6000) return;
+    if (done.has(g) || !g.index || g.index.count < (many.has(g) ? 300 : 6000)) return;
     done.add(g);
     const pos = g.attributes.position;
     const flat = new Float32Array(pos.count * 3);
@@ -65,6 +73,87 @@ function buildDetailLevels(root: THREE.Object3D): void {
     }
     if (levels.length) DETAIL_LEVELS.set(g, levels);
   });
+}
+
+/**
+ * The fixed outer engines joined into one mesh per material, their simpler versions too: drawn in as
+ * few calls as when the file had them merged, though it now has the engine only once.
+ */
+function joinFixedEngines(root: THREE.Object3D): void {
+  const engines: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if (isFixedEngine(o)) engines.push(o);
+  });
+  if (!engines.length) return;
+  const parent = engines[0].parent!;
+  const toParent = parent.matrixWorld.clone().invert();
+  const partsOf = (e: THREE.Object3D) => {
+    const parts: THREE.Mesh[] = [];
+    e.traverse((c) => c instanceof THREE.Mesh && parts.push(c));
+    return parts;
+  };
+  const all = engines.map(partsOf);
+  all[0].forEach((first, k) => {
+    const g = first.geometry as THREE.BufferGeometry;
+    const n = g.attributes.position.count;
+    const total = n * engines.length;
+    const v = new THREE.Vector3();
+    const at = new Float32Array(total * 3);
+    // (Bytes and shorts, as the files have them, not floats: half the memory.)
+    const normal = new Int8Array(total * 4);
+    const normalMatrix = new THREE.Matrix3();
+    all.forEach((parts, e) => {
+      const m = toParent.clone().multiply(parts[k].matrixWorld);
+      normalMatrix.getNormalMatrix(m);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m).toArray(at, (e * n + i) * 3);
+        v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(normalMatrix).normalize();
+        normal.set([Math.round(v.x * 127), Math.round(v.y * 127), Math.round(v.z * 127)], (e * n + i) * 4);
+      }
+    });
+    const box = new THREE.Box3().setFromArray(at);
+    const centre = box.getCenter(new THREE.Vector3());
+    const half = Math.max(...box.getSize(new THREE.Vector3()).toArray()) / 2;
+    const position = new Int16Array(total * 4);
+    for (let i = 0; i < total; i++) for (let c = 0; c < 3; c++) position[i * 4 + c] = Math.round(((at[i * 3 + c] - centre.getComponent(c)) / half) * 32767);
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(position, 4), 3, 0, true));
+    out.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(normal, 4), 3, 0, true));
+    for (const [name, a] of Object.entries(g.attributes)) {
+      if (name === 'position' || name === 'normal') continue;
+      const size = a.itemSize;
+      const one = new Float32Array(n * size);
+      for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) one[i * size + c] = a.getComponent(i, c);
+      const many = new Float32Array(total * size);
+      for (let e = 0; e < engines.length; e++) many.set(one, e * one.length);
+      out.setAttribute(name, new THREE.BufferAttribute(many, size));
+    }
+    const repeat = (ix: ArrayLike<number>) => {
+      const many = new (total < 65536 ? Uint16Array : Uint32Array)(ix.length * engines.length);
+      for (let e = 0; e < engines.length; e++) for (let i = 0; i < ix.length; i++) many[e * ix.length + i] = ix[i] + e * n;
+      return new THREE.BufferAttribute(many, 1);
+    };
+    out.setIndex(repeat(g.index!.array));
+    out.computeBoundingBox();
+    out.computeBoundingSphere();
+    const levels = DETAIL_LEVELS.get(g)?.map((l) => {
+      const lod = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(out.attributes)) lod.setAttribute(name, a);
+      lod.setIndex(repeat(l.geometry.index!.array));
+      lod.boundingBox = out.boundingBox;
+      lod.boundingSphere = out.boundingSphere;
+      return { ...l, geometry: lod };
+    });
+    if (levels) DETAIL_LEVELS.set(out, levels);
+    const mesh = new THREE.Mesh(out, first.material);
+    mesh.name = `Fixed_Engines_${k}`;
+    mesh.position.copy(centre);
+    mesh.scale.setScalar(half);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    parent.add(mesh);
+  });
+  for (const e of engines) e.removeFromParent();
 }
 
 export interface ModelLibrary {
@@ -110,6 +199,7 @@ export async function loadModels(
           if (name !== 'pad') {
             gltf.scene.updateMatrixWorld(true);
             buildDetailLevels(gltf.scene);
+            joinFixedEngines(gltf.scene);
           }
           return gltf.scene;
         }),

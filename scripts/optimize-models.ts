@@ -8,6 +8,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { shareEngines } from './share-engines';
 
 const inDir = resolve(import.meta.dirname, '../art/generated/glb');
 const outDir = resolve(import.meta.dirname, '../public/models');
@@ -24,6 +25,7 @@ for (const file of readdirSync(inDir).filter((f) => f.endsWith('.glb') && (!only
   const src = resolve(inDir, file);
   const dst = resolve(outDir, file);
   const doc = await io.read(src);
+  for (const note of shareEngines(doc)) console.log(`${basename(file)}: ${note}`);
   await doc.transform(
     dedup(),
     prune({ keepLeaves: true }),
