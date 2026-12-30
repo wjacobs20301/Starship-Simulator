@@ -2,6 +2,11 @@
 # Update the live site from GitHub (run on the server, as the user the containers run as).
 #   deploy/deploy.sh               pull, build, publish
 #   deploy/deploy.sh --if-changed  the same, only for a branch with a new commit (for the timer)
+#   deploy/deploy.sh --force       the same, without waiting for the checks (an emergency)
+#
+# Only a commit whose checks have passed on GitHub (.github/workflows/check.yml) is deployed: one
+# still being checked waits for the next run, one that failed is never put up, and the site stays
+# as it is meanwhile (so too when GitHub can't be asked).
 #
 # Two sites from two branches:
 #   main -> https://starship.wjacobs.space/       the game
@@ -10,8 +15,30 @@
 # The build runs in a Node container: nothing to install on the host.
 set -euo pipefail
 BASE="${STARSHIP_HOME:-$HOME/starship}"
-IF_CHANGED="${1:-}"
+MODE="${1:-}"
+case "$MODE" in
+  '' | --if-changed | --force) ;;
+  *) echo "Usage: deploy.sh [--if-changed | --force]" >&2; exit 2 ;;
+esac
+REPO="${STARSHIP_REPO:-wjacobs20301/Starship-Simulator}"
 cd "$BASE/app"
+
+# Have this commit's checks passed? checked <branch> <commit>. (GitHub's public API, no login: 60
+# questions an hour, and only a new commit asks one. GITHUB_TOKEN, if set, is used: needed if the
+# repo is private.)
+checked() {
+  local auth=() answer
+  [[ "$MODE" == "--force" ]] && return 0
+  [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  if ! answer="$(curl -fsS --max-time 30 --retry 2 -H 'Accept: application/vnd.github+json' ${auth[@]+"${auth[@]}"} \
+    "https://api.github.com/repos/$REPO/actions/workflows/check.yml/runs?head_sha=$2&event=push&status=success&per_page=1")"; then
+    echo "Not deploying $1 ${2:0:7}: couldn't ask GitHub whether its checks passed" >&2
+    return 1
+  fi
+  [[ "$answer" =~ \"total_count\":\ *[1-9] ]] && return 0
+  echo "Not deploying $1 ${2:0:7}: its checks haven't passed (still running, or failed)" >&2
+  return 1
+}
 
 # Build a checkout in the Node container: build <dir> [vite base].
 build() {
@@ -35,9 +62,10 @@ publish() {
 
 # --- main: the game ---
 git fetch --quiet origin main
-if [[ "$IF_CHANGED" != "--if-changed" || "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+MAIN="$(git rev-parse origin/main)"
+if [[ "$MODE" != "--if-changed" || "$(git rev-parse HEAD)" != "$MAIN" ]] && checked main "$MAIN"; then
   # (The server's copy is never edited by hand: it always matches GitHub.)
-  git reset --hard --quiet origin/main
+  git reset --hard --quiet "$MAIN"
   build "$BASE/app" /
   # (The dev site lives inside the main one, at /dev/: left alone.)
   publish "$BASE/app/dist" "$BASE/site" --exclude /dev/
@@ -52,11 +80,12 @@ fi
 # --- dev: the next version, at /dev/ (only if there's a dev branch on GitHub) ---
 if git fetch --quiet origin dev 2>/dev/null; then
   DEV="$BASE/app-dev"
+  TIP="$(git rev-parse origin/dev)"
   # (Its own checkout, sharing the main one's history.)
-  [[ -d "$DEV" ]] || git worktree add --quiet --detach "$DEV" origin/dev
+  [[ -d "$DEV" ]] || git worktree add --quiet --detach "$DEV" "$TIP"
   cd "$DEV"
-  if [[ "$IF_CHANGED" != "--if-changed" || ! -f "$BASE/site/dev/index.html" || "$(git rev-parse HEAD)" != "$(git rev-parse origin/dev)" ]]; then
-    git reset --hard --quiet origin/dev
+  if [[ "$MODE" != "--if-changed" || ! -f "$BASE/site/dev/index.html" || "$(git rev-parse HEAD)" != "$TIP" ]] && checked dev "$TIP"; then
+    git reset --hard --quiet "$TIP"
     build "$DEV" /dev/
     publish "$DEV/dist" "$BASE/site/dev"
     echo "Deployed dev: $(git log -1 --format='%h %s')"

@@ -109,7 +109,9 @@ settings).
 
 ## Updating the site
 
-Push to `main` on GitHub: the site updates within 10 minutes.
+Push to `main` on GitHub: the site updates within 10 minutes of its checks passing (the types, the
+build and the tests: `.github/workflows/check.yml`, a few minutes themselves). A commit whose
+checks fail isn't put up: the site stays as it was until one passes.
 
 Push to `dev` for the test site, https://starship.wjacobs.space/dev/ : the next version, built
 the same way (into `~/starship/site/dev`, from its own checkout `~/starship/app-dev`), not
@@ -123,6 +125,10 @@ Or deploy both straight away, on the server:
 ```bash
 ~/starship/app/deploy/deploy.sh
 ```
+
+That asks for passed checks too. To put a commit up without them (an emergency, or GitHub's checks
+being down): `~/starship/app/deploy/deploy.sh --force`. What the timer did and why:
+`journalctl --user -u starship-deploy`.
 
 The server also checks GitHub every 10 minutes and deploys new commits by itself (the timer is
 on; to go back to deploying by hand: `systemctl --user disable --now starship-deploy.timer`):
